@@ -37,6 +37,10 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
     await new Promise((r) => setTimeout(r, 600)); // slow down guessing
     return { error: "Invalid email or password" };
   }
+  if ((process.env.AUTH_SECRET || "").length < 16) {
+    console.error("AUTH_SECRET is missing or shorter than 16 characters — cannot create admin session.");
+    return { error: "Server setup error: AUTH_SECRET is not set (or is shorter than 16 characters). Add it to your environment variables and redeploy." };
+  }
   await createSession({ uid: user.id, email: user.email, name: user.name });
   redirect("/admin");
 }
