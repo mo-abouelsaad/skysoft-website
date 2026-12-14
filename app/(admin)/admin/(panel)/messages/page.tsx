@@ -1,14 +1,15 @@
 import { Mail, Phone, MailOpen } from "lucide-react";
 import PageTitle from "@/components/admin/PageTitle";
 import { DeleteButton } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/auth";
+import { requireFullAdmin } from "@/lib/auth";
+import { BRIEF_LABELS } from "@/lib/email";
 import { query } from "@/lib/db";
 import { deleteMessageAction, toggleMessageReadAction } from "../../actions";
 
-type Msg = { id: number; name: string; email: string; phone: string | null; message: string; locale: string; is_read: boolean; created_at: Date };
+type Msg = { id: number; name: string; email: string; phone: string | null; message: string; locale: string; is_read: boolean; created_at: Date; company: string | null; services: string | null; budget: string | null; timeline: string | null };
 
 export default async function MessagesAdmin() {
-  await requireAdmin();
+  await requireFullAdmin();
   const msgs = await query<Msg>("SELECT * FROM contact_messages ORDER BY created_at DESC LIMIT 200");
   return (
     <>
@@ -32,6 +33,14 @@ export default async function MessagesAdmin() {
                 <DeleteButton action={deleteMessageAction} id={m.id} />
               </div>
             </div>
+            {(m.company || m.services || m.budget || m.timeline) && (
+              <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+                {m.company && <span className="rounded-md bg-slate-100 px-2 py-1 text-slate-700">🏢 {m.company}</span>}
+                {m.services?.split(",").map((x) => <span key={x} className="rounded-md bg-brand-50 px-2 py-1 text-brand-700">{BRIEF_LABELS.services[x] || x}</span>)}
+                {m.budget && <span className="rounded-md bg-emerald-50 px-2 py-1 text-emerald-700">💰 {BRIEF_LABELS.budget[m.budget] || m.budget}</span>}
+                {m.timeline && <span className="rounded-md bg-amber-50 px-2 py-1 text-amber-700">⏱ {BRIEF_LABELS.timeline[m.timeline] || m.timeline}</span>}
+              </div>
+            )}
             <p className="mt-4 whitespace-pre-line leading-relaxed text-slate-700" dir="auto">{m.message}</p>
           </article>
         ))}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Mail, Phone, MapPin } from "lucide-react";
-import { Logo, WhatsAppIcon } from "./Brand";
+import { Logo, SocialLinks, WhatsAppIcon } from "./Brand";
 import type { Dictionary, Locale } from "@/lib/i18n";
 
 export default function Footer({ locale, t, c }: { locale: Locale; t: Dictionary; c: Record<string, string> }) {
@@ -19,6 +19,7 @@ export default function Footer({ locale, t, c }: { locale: Locale; t: Dictionary
         <div>
           <Logo href={`/${locale}`} light />
           <p className="mt-5 max-w-sm leading-relaxed text-slate-400">{c.footer_text}</p>
+          <SocialLinks c={c} className="mt-6" />
         </div>
         <div>
           <h3 className="text-sm font-semibold uppercase tracking-widest text-white">{t.footer.quickLinks}</h3>
@@ -41,7 +42,10 @@ export default function Footer({ locale, t, c }: { locale: Locale; t: Dictionary
         </div>
       </div>
       <div className="relative border-t border-white/10">
-        <p className="mx-auto max-w-7xl px-5 py-6 text-sm text-slate-500 lg:px-8">© {year} {c.site_name}. {t.footer.rights}</p>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-sm text-slate-500 lg:px-8">
+          <p>© {year} {c.site_name}. {t.footer.rights}</p>
+          <Link href={`/${locale}/privacy`} className="hover:text-sky-cyan">{t.legal.privacy}</Link>
+        </div>
       </div>
     </footer>
   );

@@ -2,18 +2,22 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Briefcase, Newspaper, PenSquare, Inbox, UserCog, ExternalLink, LogOut } from "lucide-react";
+import { LayoutDashboard, Briefcase, Newspaper, PenSquare, Inbox, UserCog, ExternalLink, LogOut, MessageSquareQuote, Building2, Images } from "lucide-react";
 
-export default function Sidebar({ name, unread, logout }: { name: string; unread: number; logout: () => Promise<void> }) {
+export default function Sidebar({ name, role, unread, logout }: { name: string; role: "admin" | "editor"; unread: number; logout: () => Promise<void> }) {
   const path = usePathname();
-  const items = [
-    { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/admin/case-studies", label: "Case Studies", icon: Briefcase },
+  const all = [
+    { href: "/admin", label: "Dashboard", icon: LayoutDashboard, adminOnly: true },
+    { href: "/admin/case-studies", label: "Case Studies", icon: Briefcase, adminOnly: true },
     { href: "/admin/blog", label: "Blog Articles", icon: Newspaper },
-    { href: "/admin/content", label: "Website Content", icon: PenSquare },
-    { href: "/admin/messages", label: "Messages", icon: Inbox, badge: unread },
+    { href: "/admin/testimonials", label: "Testimonials", icon: MessageSquareQuote, adminOnly: true },
+    { href: "/admin/clients", label: "Client Logos", icon: Building2, adminOnly: true },
+    { href: "/admin/media", label: "Media Library", icon: Images },
+    { href: "/admin/content", label: "Website Content", icon: PenSquare, adminOnly: true },
+    { href: "/admin/messages", label: "Messages", icon: Inbox, badge: unread, adminOnly: true },
     { href: "/admin/account", label: "Account", icon: UserCog },
   ];
+  const items = all.filter((i) => role === "admin" || !i.adminOnly);
   return (
     <aside className="flex w-full shrink-0 flex-col bg-navy-950 text-slate-300 lg:sticky lg:top-0 lg:h-screen lg:w-64">
       <div className="flex items-center gap-2.5 px-6 py-6">
@@ -36,7 +40,7 @@ export default function Sidebar({ name, unread, logout }: { name: string; unread
       <div className="hidden border-t border-white/10 p-4 lg:block">
         <a href="/" target="_blank" className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:text-white"><ExternalLink className="h-4 w-4" /> View website</a>
         <div className="mt-2 flex items-center justify-between px-2">
-          <span className="truncate text-sm text-slate-400">{name}</span>
+          <span className="truncate text-sm text-slate-400">{name}{role === "editor" && <span className="ms-1.5 rounded bg-white/10 px-1.5 py-0.5 text-[10px] uppercase">Editor</span>}</span>
           <form action={logout}><button className="rounded-lg p-2 hover:bg-white/5 hover:text-white" title="Sign out" aria-label="Sign out"><LogOut className="h-4 w-4" /></button></form>
         </div>
       </div>

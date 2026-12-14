@@ -33,7 +33,7 @@ export default function ContentForm({ groups, values }: { groups: ContentGroup[]
               {g.fields.map((f) => {
                 const v = values[f.key] ?? { en: "", ar: "" };
                 const Tag = f.type === "textarea" ? "textarea" : "input";
-                const rows = f.type === "textarea" ? (f.en.length > 200 ? 7 : 3) : undefined;
+                const rows = f.type === "textarea" ? (f.en.length > 1000 ? 20 : f.en.length > 200 ? 7 : 3) : undefined;
                 return (
                   <div key={f.key}>
                     <p className="mb-2 text-sm font-semibold text-slate-700">{f.label}</p>

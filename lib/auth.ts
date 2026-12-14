@@ -29,9 +29,16 @@ export async function getSession() {
   return verifySessionToken(token);
 }
 
-/** Use at the top of every admin page and server action. */
+/** Any signed-in user (admin or editor). Use at the top of admin pages and server actions. */
 export async function requireAdmin() {
   const s = await getSession();
   if (!s) redirect("/admin/login");
+  return s;
+}
+
+/** Only full admins. Editors are sent to the blog section. */
+export async function requireFullAdmin() {
+  const s = await requireAdmin();
+  if (s.role !== "admin") redirect("/admin/blog");
   return s;
 }

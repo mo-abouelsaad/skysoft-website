@@ -16,9 +16,26 @@ export type CaseStudy = {
   sort_order: number;
   is_published: boolean;
   created_at: string;
+  slug: string;
+  client_name: string | null;
+  tech: string | null;
+  challenge_en: string | null;
+  challenge_ar: string | null;
+  solution_en: string | null;
+  solution_ar: string | null;
+  results_en: string | null;
+  results_ar: string | null;
+  gallery: string[];
 };
 
+export type Testimonial = {
+  id: number; name: string; role_en: string; role_ar: string; quote_en: string; quote_ar: string;
+  avatar_url: string | null; rating: number; sort_order: number; is_published: boolean;
+};
+export type Client = { id: number; name: string; logo_url: string; website: string | null; sort_order: number; is_published: boolean };
+
 export type BlogPost = {
+  content_length?: number;
   id: number;
   locale: Locale;
   slug: string;
@@ -33,21 +50,23 @@ export type BlogPost = {
   seo_title: string | null;
   seo_description: string | null;
   seo_keywords: string | null;
+  category: string | null;
+  translation_slug: string | null;
   updated_at: string;
 };
 
 /**
  * Caching: database results are cached across requests and refreshed instantly
  * when an admin saves something (see revalidateSite() in lib/revalidate.ts).
- * Blog lists also refresh hourly so scheduled (future-dated) posts appear on time.
+ * Everything also refreshes at least hourly (so scheduled posts appear on time, and as a safety net).
  */
-export const TAGS = { content: "content", cases: "case-studies", posts: "posts" } as const;
+export const TAGS = { content: "content", cases: "case-studies", posts: "posts", proof: "proof" } as const;
 const HOUR = 3600;
 
 const loadSettings = unstable_cache(
   async () => query<{ key: string; value_en: string; value_ar: string }>("SELECT key, value_en, value_ar FROM site_settings"),
   ["site-settings"],
-  { tags: [TAGS.content] }
+  { tags: [TAGS.content], revalidate: HOUR }
 );
 
 /** All website content for one language, merged over the defaults. */
@@ -71,10 +90,10 @@ export const getPublishedCaseStudies = unstable_cache(
       `SELECT * FROM case_studies WHERE is_published = true ORDER BY sort_order ASC, created_at DESC ${limit ? "LIMIT " + Number(limit) : ""}`
     ),
   ["case-studies-published"],
-  { tags: [TAGS.cases] }
+  { tags: [TAGS.cases], revalidate: HOUR }
 );
 
-const LIST_COLS = "id, locale, slug, title, excerpt, cover_image_url, cover_image_alt, author, published_at, status, updated_at";
+const LIST_COLS = "id, locale, slug, title, excerpt, cover_image_url, cover_image_alt, author, published_at, status, category, updated_at, length(content_html) AS content_length";
 const LIVE = "status = 'published' AND published_at <= CURRENT_DATE";
 
 export const getPublishedPosts = unstable_cache(
@@ -101,14 +120,58 @@ export const getAllPublishedPostsForSitemap = unstable_cache(
 );
 
 export const getPostsPage = unstable_cache(
-  async (locale: Locale, page: number, perPage = 9) => {
+  async (locale: Locale, page: number, category: string | null, perPage = 9) => {
     const offset = (Math.max(1, page) - 1) * perPage;
+    const where = `locale = $1 AND ${LIVE} AND ($2::text IS NULL OR category = $2)`;
     const [posts, count] = await Promise.all([
-      query<BlogPost>(`SELECT ${LIST_COLS} FROM blog_posts WHERE locale = $1 AND ${LIVE} ORDER BY published_at DESC, id DESC LIMIT $2 OFFSET $3`, [locale, perPage, offset]),
-      queryOne<{ n: string }>(`SELECT count(*)::text AS n FROM blog_posts WHERE locale = $1 AND ${LIVE}`, [locale]),
+      query<BlogPost>(`SELECT ${LIST_COLS} FROM blog_posts WHERE ${where} ORDER BY published_at DESC, id DESC LIMIT $3 OFFSET $4`, [locale, category, perPage, offset]),
+      queryOne<{ n: string }>(`SELECT count(*)::text AS n FROM blog_posts WHERE ${where}`, [locale, category]),
     ]);
     return { posts, totalPages: Math.max(1, Math.ceil(Number(count?.n || 0) / perPage)) };
   },
-  ["posts-page"],
+  ["posts-page-v2"],
   { tags: [TAGS.posts], revalidate: HOUR }
 );
+
+export const getCategories = unstable_cache(
+  async (locale: Locale) =>
+    (await query<{ category: string }>(`SELECT DISTINCT category FROM blog_posts WHERE locale = $1 AND ${LIVE} AND category IS NOT NULL AND category <> '' ORDER BY category`, [locale])).map((r) => r.category),
+  ["post-categories"],
+  { tags: [TAGS.posts], revalidate: HOUR }
+);
+
+/** Exists-check for the "read in the other language" link. */
+export const getLivePostSlugExists = unstable_cache(
+  async (locale: Locale, slug: string) => !!(await queryOne(`SELECT 1 FROM blog_posts WHERE locale = $1 AND slug = $2 AND ${LIVE}`, [locale, slug])),
+  ["post-exists"],
+  { tags: [TAGS.posts], revalidate: HOUR }
+);
+
+/** Admin preview: any status, not cached. */
+export async function getPostById(id: number) {
+  return queryOne<BlogPost>("SELECT * FROM blog_posts WHERE id = $1", [id]);
+}
+
+export const getCaseStudyBySlug = unstable_cache(
+  async (slug: string) => queryOne<CaseStudy>("SELECT * FROM case_studies WHERE slug = $1 AND is_published = true", [slug]),
+  ["case-study-by-slug"],
+  { tags: [TAGS.cases], revalidate: HOUR }
+);
+
+export const getTestimonials = unstable_cache(
+  async () => query<Testimonial>("SELECT * FROM testimonials WHERE is_published = true ORDER BY sort_order, id"),
+  ["testimonials"],
+  { tags: [TAGS.proof], revalidate: HOUR }
+);
+
+export const getClients = unstable_cache(
+  async () => query<Client>("SELECT * FROM clients WHERE is_published = true ORDER BY sort_order, id"),
+  ["clients"],
+  { tags: [TAGS.proof], revalidate: HOUR }
+);
+
+/** Rough reading time: ~200 words per minute (works for Arabic and English). */
+export function readingMinutes(htmlOrLength: string | number) {
+  const words = typeof htmlOrLength === "number" ? htmlOrLength / 6.5 : htmlOrLength.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
+  return Math.max(1, Math.round(words / 200));
+}

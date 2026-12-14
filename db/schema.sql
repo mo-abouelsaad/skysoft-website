@@ -82,3 +82,55 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS rate_limits_key_idx ON rate_limits (key, created_at);
+
+-- ============ v2 additions (safe to run repeatedly) ============
+
+-- Admin roles: 'admin' (everything) or 'editor' (blog + media only)
+ALTER TABLE admin_users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'admin';
+
+-- Case study detail pages
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS slug TEXT;
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS client_name TEXT;
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS tech TEXT;              -- comma separated, e.g. "Next.js, Flutter"
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS challenge_en TEXT;
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS challenge_ar TEXT;
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS solution_en TEXT;
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS solution_ar TEXT;
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS results_en TEXT;        -- one result per line
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS results_ar TEXT;
+ALTER TABLE case_studies ADD COLUMN IF NOT EXISTS gallery JSONB NOT NULL DEFAULT '[]'::jsonb;
+CREATE UNIQUE INDEX IF NOT EXISTS case_studies_slug_idx ON case_studies (slug);
+
+CREATE TABLE IF NOT EXISTS testimonials (
+  id           SERIAL PRIMARY KEY,
+  name         TEXT NOT NULL,
+  role_en      TEXT NOT NULL DEFAULT '',
+  role_ar      TEXT NOT NULL DEFAULT '',
+  quote_en     TEXT NOT NULL,
+  quote_ar     TEXT NOT NULL,
+  avatar_url   TEXT,
+  rating       INTEGER NOT NULL DEFAULT 5 CHECK (rating BETWEEN 1 AND 5),
+  sort_order   INTEGER NOT NULL DEFAULT 0,
+  is_published BOOLEAN NOT NULL DEFAULT true,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS clients (
+  id           SERIAL PRIMARY KEY,
+  name         TEXT NOT NULL,
+  logo_url     TEXT NOT NULL,
+  website      TEXT,
+  sort_order   INTEGER NOT NULL DEFAULT 0,
+  is_published BOOLEAN NOT NULL DEFAULT true,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Blog: categories and an optional link to the same article in the other language
+ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS category TEXT;
+ALTER TABLE blog_posts ADD COLUMN IF NOT EXISTS translation_slug TEXT;
+
+-- Project brief fields on the contact form
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS company TEXT;
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS services TEXT;
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS budget TEXT;
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS timeline TEXT;

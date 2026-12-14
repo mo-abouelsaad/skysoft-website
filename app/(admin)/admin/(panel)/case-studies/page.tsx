@@ -3,13 +3,13 @@ import Link from "next/link";
 import { Plus, Pencil, ExternalLink, EyeOff } from "lucide-react";
 import PageTitle, { Flash } from "@/components/admin/PageTitle";
 import { DeleteButton } from "@/components/admin/ui";
-import { requireAdmin } from "@/lib/auth";
+import { requireFullAdmin } from "@/lib/auth";
 import { query } from "@/lib/db";
 import type { CaseStudy } from "@/lib/data";
 import { deleteCaseStudyAction } from "../../actions";
 
 export default async function CaseStudiesAdmin({ searchParams }: { searchParams: Promise<{ saved?: string; deleted?: string }> }) {
-  await requireAdmin();
+  await requireFullAdmin();
   const sp = await searchParams;
   const items = await query<CaseStudy>("SELECT * FROM case_studies ORDER BY sort_order ASC, created_at DESC");
   return (

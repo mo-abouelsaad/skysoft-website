@@ -1,5 +1,5 @@
 import { Globe, Apple, Sparkles } from "lucide-react";
-import { PageHero, ServicesGrid, Process, Pillars, CtaBanner, SectionHeader, AndroidIcon } from "@/components/site/Sections";
+import { PageHero, ServicesGrid, Process, Pillars, CtaBanner, SectionHeader, AndroidIcon, Faq } from "@/components/site/Sections";
 import { resolvePage, type LocaleParams } from "@/lib/page";
 import { buildMetadata } from "@/lib/seo";
 
@@ -45,6 +45,8 @@ export default async function ServicesPage({ params }: LocaleParams) {
         <SectionHeader eyebrow={c.site_name} title={c.why_title} />
         <Pillars c={c} />
       </section>
+
+      <div className="bg-slate-50"><Faq c={c} t={t} /></div>
 
       <CtaBanner locale={locale} t={t} c={c} />
     </>

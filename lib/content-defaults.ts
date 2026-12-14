@@ -125,6 +125,90 @@ export const CONTENT_GROUPS: ContentGroup[] = [
     ],
   },
   {
+    id: "faq",
+    title: "Services — FAQ",
+    fields: [
+      { key: "faq_title", label: "Section title", type: "text", en: "Frequently asked questions", ar: "الأسئلة الشائعة" },
+      { key: "faq1_q", label: "Question 1", type: "text", en: "How long does it take to build an app?", ar: "كم يستغرق بناء التطبيق؟" },
+      { key: "faq1_a", label: "Answer 1", type: "textarea", en: "Most websites take 2–6 weeks and most mobile apps 6–12 weeks, depending on features. Thanks to AI-accelerated development we usually deliver faster than traditional agencies, and we agree on a fixed timeline before we start.", ar: "تستغرق أغلب المواقع من أسبوعين إلى 6 أسابيع، وأغلب تطبيقات الجوال من 6 إلى 12 أسبوعاً حسب الميزات. وبفضل التطوير المُسرَّع بالذكاء الاصطناعي نسلّم عادةً أسرع من الشركات التقليدية، ونتفق على جدول زمني ثابت قبل البدء." },
+      { key: "faq2_q", label: "Question 2", type: "text", en: "Does using AI affect the quality of the code?", ar: "هل يؤثر استخدام الذكاء الاصطناعي على جودة الكود؟" },
+      { key: "faq2_a", label: "Answer 2", type: "textarea", en: "No. AI speeds up the repetitive work, but every change is reviewed by an experienced engineer and covered by tests before it reaches your users.", ar: "لا. الذكاء الاصطناعي يسرّع العمل المتكرر، لكن كل تغيير يراجعه مهندس ذو خبرة ويُختبر قبل أن يصل إلى مستخدميك." },
+      { key: "faq3_q", label: "Question 3", type: "text", en: "Do you build for both Android and iOS?", ar: "هل تطورون لأندرويد وiOS معاً؟" },
+      { key: "faq3_a", label: "Answer 3", type: "textarea", en: "Yes. We usually build one cross-platform app (Flutter or React Native) for both stores, and go fully native when your app needs it. We also handle publishing on Google Play and the App Store.", ar: "نعم. عادةً نبني تطبيقاً واحداً متعدد المنصات (Flutter أو React Native) للمتجرين، ونطوّر تطبيقات أصلية بالكامل عند الحاجة. كما نتولى النشر على Google Play وApp Store." },
+      { key: "faq4_q", label: "Question 4", type: "text", en: "Will I own the source code?", ar: "هل سأمتلك الكود المصدري؟" },
+      { key: "faq4_a", label: "Answer 4", type: "textarea", en: "Yes. When the project is delivered and paid, the source code, designs and accounts belong to you.", ar: "نعم. عند تسليم المشروع وسداد قيمته يصبح الكود والتصميمات والحسابات ملكاً لك." },
+      { key: "faq5_q", label: "Question 5", type: "text", en: "Do you offer support after launch?", ar: "هل تقدمون دعماً بعد الإطلاق؟" },
+      { key: "faq5_a", label: "Answer 5", type: "textarea", en: "Yes. Every project includes a free support period after launch, and we offer monthly maintenance plans for updates, monitoring and new features.", ar: "نعم. يشمل كل مشروع فترة دعم مجانية بعد الإطلاق، ونوفر باقات صيانة شهرية للتحديثات والمتابعة والميزات الجديدة." },
+    ],
+  },
+  {
+    id: "social",
+    title: "Social media links",
+    fields: [
+      { key: "social_facebook", label: "Facebook URL", type: "text", shared: true, en: "", ar: "" },
+      { key: "social_instagram", label: "Instagram URL", type: "text", shared: true, en: "", ar: "" },
+      { key: "social_linkedin", label: "LinkedIn URL", type: "text", shared: true, en: "", ar: "" },
+      { key: "social_x", label: "X (Twitter) URL", type: "text", shared: true, en: "", ar: "" },
+      { key: "social_tiktok", label: "TikTok URL", type: "text", shared: true, en: "", ar: "" },
+    ],
+  },
+  {
+    id: "privacy",
+    title: "Privacy policy",
+    fields: [
+      { key: "privacy_updated", label: "Last updated (date text)", type: "text", en: "December 2026", ar: "ديسمبر 2026" },
+      {
+        key: "privacy_body",
+        label: "Policy text (use ## for headings, blank line between paragraphs)",
+        type: "textarea",
+        en: `Sky Soft ("we", "us") respects your privacy. This policy explains what information we collect through skysofteg.com and how we use it.
+
+## Information we collect
+When you use our contact form we collect your name, email address, and — if you provide them — your phone number, company name and details about your project. When you browse the site we collect anonymous usage statistics (such as pages visited and device type) to improve the website.
+
+## How we use your information
+We use your details only to reply to your enquiry, prepare a proposal, and provide the services you request. We do not sell or rent your personal information to anyone.
+
+## Email
+When you send a message we may email you a confirmation and follow up about your project. You can ask us to stop at any time.
+
+## Service providers
+We use trusted providers to run this website, such as hosting, database, email delivery and spam-protection services. They process data only on our behalf.
+
+## Data retention
+We keep enquiry messages for as long as needed to respond and to keep business records, then delete them.
+
+## Your rights
+You can ask us to access, correct or delete the personal information we hold about you by emailing info@skysofteg.com.
+
+## Contact
+Sky Soft — Alexandria, Egypt — info@skysofteg.com — +201555987676`,
+        ar: `تحترم سكاي سوفت خصوصيتك. توضح هذه السياسة المعلومات التي نجمعها عبر موقع skysofteg.com وكيف نستخدمها.
+
+## المعلومات التي نجمعها
+عند استخدامك نموذج التواصل نجمع اسمك وبريدك الإلكتروني، وكذلك رقم هاتفك واسم شركتك وتفاصيل مشروعك إن قدمتها. وعند تصفحك للموقع نجمع إحصاءات استخدام مجهولة الهوية (مثل الصفحات التي زرتها ونوع الجهاز) لتحسين الموقع.
+
+## كيف نستخدم معلوماتك
+نستخدم بياناتك فقط للرد على استفسارك وإعداد عرض السعر وتقديم الخدمات التي تطلبها. لا نبيع معلوماتك الشخصية ولا نؤجرها لأي جهة.
+
+## البريد الإلكتروني
+عند إرسالك رسالة قد نرسل لك رسالة تأكيد ونتواصل معك بخصوص مشروعك. يمكنك طلب التوقف في أي وقت.
+
+## مزودو الخدمة
+نستخدم مزودي خدمة موثوقين لتشغيل الموقع، مثل الاستضافة وقاعدة البيانات وإرسال البريد والحماية من الرسائل المزعجة، ويعالجون البيانات نيابةً عنا فقط.
+
+## مدة الاحتفاظ بالبيانات
+نحتفظ برسائل الاستفسار طوال المدة اللازمة للرد عليها وللسجلات التجارية، ثم نحذفها.
+
+## حقوقك
+يمكنك طلب الاطلاع على بياناتك الشخصية أو تصحيحها أو حذفها عبر مراسلتنا على info@skysofteg.com.
+
+## التواصل
+سكاي سوفت — الإسكندرية، مصر — info@skysofteg.com — ‎+201555987676`,
+      },
+    ],
+  },
+  {
     id: "cta",
     title: "Call to action banner",
     fields: [

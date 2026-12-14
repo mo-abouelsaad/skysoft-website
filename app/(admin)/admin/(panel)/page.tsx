@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { Briefcase, Newspaper, Inbox, PenSquare, Plus } from "lucide-react";
 import PageTitle from "@/components/admin/PageTitle";
-import { requireAdmin } from "@/lib/auth";
+import { requireFullAdmin } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { formatDate } from "@/lib/i18n";
 
 export default async function Dashboard() {
-  const s = await requireAdmin();
+  const s = await requireFullAdmin();
   const stats = await queryOne<{ cases: number; en: number; ar: number; drafts: number; unread: number }>(`
     SELECT (SELECT count(*)::int FROM case_studies) AS cases,
            (SELECT count(*)::int FROM blog_posts WHERE locale='en') AS en,

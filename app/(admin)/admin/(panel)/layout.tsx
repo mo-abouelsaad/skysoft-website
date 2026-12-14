@@ -8,7 +8,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const unread = await queryOne<{ n: number }>("SELECT count(*)::int AS n FROM contact_messages WHERE is_read = false");
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
-      <Sidebar name={s.name} unread={unread?.n ?? 0} logout={logoutAction} />
+      <Sidebar name={s.name} role={s.role} unread={unread?.n ?? 0} logout={logoutAction} />
       <div className="min-w-0 flex-1 px-5 py-8 lg:px-10">{children}</div>
     </div>
   );

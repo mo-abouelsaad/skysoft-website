@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useEffect, useRef } from "react";
 import Script from "next/script";
+import Link from "next/link";
 import { Send, CheckCircle2 } from "lucide-react";
 import { sendContactMessage, type ContactState } from "./actions";
 import type { Dictionary, Locale } from "@/lib/i18n";
@@ -53,15 +54,47 @@ export default function ContactForm({ locale, t }: { locale: Locale; t: Dictiona
         <span className="mb-2 block text-sm font-medium">{t.contact.emailField}</span>
         <input name="email" type="email" required dir="ltr" className={input} />
       </label>
-      <label className="sm:col-span-2">
+      <label className="sm:col-span-1">
         <span className="mb-2 block text-sm font-medium">{t.contact.phoneField}</span>
         <input name="phone" type="tel" dir="ltr" className={input} />
+      </label>
+      <label className="sm:col-span-1">
+        <span className="mb-2 block text-sm font-medium">{t.brief.company}</span>
+        <input name="company" className={input} />
+      </label>
+      <fieldset className="sm:col-span-2">
+        <legend className="mb-2 block text-sm font-medium">{t.brief.services}</legend>
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(t.brief.options).map(([k, label]) => (
+            <label key={k} className="cursor-pointer">
+              <input type="checkbox" name="services" value={k} className="peer sr-only" />
+              <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-600 transition peer-checked:border-brand-500 peer-checked:bg-brand-50 peer-checked:text-brand-700 peer-focus-visible:ring-4 peer-focus-visible:ring-brand-500/20">
+                {label}
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="sm:col-span-1">
+        <span className="mb-2 block text-sm font-medium">{t.brief.budget}</span>
+        <select name="budget" className={input} defaultValue="">
+          {Object.entries(t.brief.budgets).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
+      </label>
+      <label className="sm:col-span-1">
+        <span className="mb-2 block text-sm font-medium">{t.brief.timeline}</span>
+        <select name="timeline" className={input} defaultValue="">
+          {Object.entries(t.brief.timelines).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+        </select>
       </label>
       <label className="sm:col-span-2">
         <span className="mb-2 block text-sm font-medium">{t.contact.message}</span>
         <textarea name="message" required rows={5} className={input} />
       </label>
       {SITE_KEY && <div ref={box} className="sm:col-span-2" />}
+      <p className="text-sm text-muted sm:col-span-2">
+        {t.brief.consent} <Link href={`/${locale}/privacy`} className="font-medium text-brand-600 underline-offset-2 hover:underline">{t.legal.privacy}</Link>.
+      </p>
       {errorText && <p className="text-sm text-red-600 sm:col-span-2" role="alert">{errorText}</p>}
       <button disabled={pending} className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-gradient px-7 py-3.5 font-semibold text-white shadow-lg shadow-brand-500/30 transition hover:shadow-brand-500/50 disabled:opacity-60 sm:col-span-2 sm:justify-self-start">
         {pending ? t.contact.sending : t.contact.send} <Send className={`h-4 w-4 ${locale === "ar" ? "-scale-x-100" : ""}`} />

@@ -10,6 +10,9 @@ import { countHits, getClientIp, recordHit, verifyTurnstile } from "@/lib/securi
 export type ContactState = { ok: boolean; error?: "invalid" | "rate" | "captcha" } | null;
 
 const MAX_PER_HOUR = 5;
+const SERVICES = ["web", "android", "ios", "ai", "design", "other"];
+const BUDGETS = ["<50k", "50-150k", "150-400k", ">400k"];
+const TIMELINES = ["asap", "1m", "1-3m", "3m+"];
 
 export async function sendContactMessage(_prev: ContactState, form: FormData): Promise<ContactState> {
   // Honeypot field: real visitors never fill it
@@ -20,6 +23,10 @@ export async function sendContactMessage(_prev: ContactState, form: FormData): P
   const phone = String(form.get("phone") || "").trim().slice(0, 50);
   const message = String(form.get("message") || "").trim().slice(0, 5000);
   const locale = form.get("locale") === "ar" ? "ar" : "en";
+  const company = String(form.get("company") || "").trim().slice(0, 150);
+  const services = form.getAll("services").map(String).filter((x) => SERVICES.includes(x)).join(",");
+  const budget = BUDGETS.includes(String(form.get("budget"))) ? String(form.get("budget")) : "";
+  const timeline = TIMELINES.includes(String(form.get("timeline"))) ? String(form.get("timeline")) : "";
 
   if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "invalid" };
 
@@ -28,13 +35,16 @@ export async function sendContactMessage(_prev: ContactState, form: FormData): P
   if ((await countHits(`contact:${ip}`, 60)) >= MAX_PER_HOUR) return { ok: false, error: "rate" };
   await recordHit(`contact:${ip}`);
 
-  await query("INSERT INTO contact_messages (name, email, phone, message, locale) VALUES ($1, $2, $3, $4, $5)", [name, email, phone || null, message, locale]);
+  await query(
+    "INSERT INTO contact_messages (name, email, phone, message, locale, company, services, budget, timeline) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+    [name, email, phone || null, message, locale, company || null, services || null, budget || null, timeline || null]
+  );
 
   // Send emails after the response so the visitor doesn't wait.
   after(async () => {
     if (!process.env.RESEND_API_KEY) return;
     const c = await getContent(locale);
-    const msg = { name, email, phone, message, locale } as const;
+    const msg = { name, email, phone, message, locale, company, services, budget, timeline } as const;
     const notifyTo = process.env.CONTACT_NOTIFY_EMAIL || c.contact_email;
     await sendEmail({ to: notifyTo, subject: `New website message from ${name}`, html: adminNotificationEmail(msg, siteUrl()), replyTo: email });
     const confirm = customerConfirmationEmail(msg, c);

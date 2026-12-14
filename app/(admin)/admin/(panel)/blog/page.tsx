@@ -46,7 +46,7 @@ export default async function BlogAdmin({ searchParams }: { searchParams: Promis
                 <td className="px-5 py-3.5"><span className={`rounded-md px-2 py-1 text-xs font-semibold ${p.status === "published" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{p.status}</span></td>
                 <td className="px-5 py-3.5">
                   <div className="flex items-center justify-end gap-1">
-                    {p.status === "published" && <a href={`/${lang}/blog/${p.slug}`} target="_blank" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" title="View"><Eye className="h-4 w-4" /></a>}
+                    <a href={p.status === "published" ? `/${lang}/blog/${p.slug}` : `/${lang}/blog/preview/${p.id}`} target="_blank" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" title={p.status === "published" ? "View" : "Preview"}><Eye className="h-4 w-4" /></a>
                     <Link href={`/admin/blog/${p.id}`} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-medium text-brand-600 hover:bg-brand-50"><Pencil className="h-4 w-4" /> Edit</Link>
                     <DeleteButton action={deletePostAction} id={p.id} />
                   </div>

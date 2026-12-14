@@ -4,12 +4,13 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { revalidateSite } from "@/lib/revalidate";
-import { createSession, destroySession, requireAdmin } from "@/lib/auth";
+import { createSession, destroySession, requireAdmin, requireFullAdmin } from "@/lib/auth";
 import { query, queryOne, getPool } from "@/lib/db";
 import { cleanArticleHtml, stripHtml } from "@/lib/sanitize";
 import { ALL_FIELDS } from "@/lib/content-defaults";
 import { makeSlug } from "@/lib/slug";
 import { clearHits, countHits, getClientIp, recordHit } from "@/lib/security";
+import { isMediaUsed } from "@/lib/media";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -36,8 +37,8 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
   const [byEmail, byIp] = await Promise.all([countHits(`login:${email}`, 15), countHits(`login-ip:${ip}`, 15)]);
   if (byEmail >= 5 || byIp >= 20) return { error: "Too many failed attempts. Please wait 15 minutes and try again." };
 
-  const user = await queryOne<{ id: number; email: string; name: string; password_hash: string }>(
-    "SELECT id, email, name, password_hash FROM admin_users WHERE lower(email) = $1",
+  const user = await queryOne<{ id: number; email: string; name: string; password_hash: string; role: string }>(
+    "SELECT id, email, name, password_hash, role FROM admin_users WHERE lower(email) = $1",
     [email]
   );
   const ok = user ? await bcrypt.compare(password, user.password_hash) : false;
@@ -52,7 +53,7 @@ export async function loginAction(_prev: FormState, form: FormData): Promise<For
     return { error: "Server setup error: AUTH_SECRET is not set (or is shorter than 16 characters). Add it to your environment variables and redeploy." };
   }
   await clearHits(`login:${email}`);
-  await createSession({ uid: user.id, email: user.email, name: user.name });
+  await createSession({ uid: user.id, email: user.email, name: user.name, role: user.role === "editor" ? "editor" : "admin" });
   redirect("/admin");
 }
 
@@ -73,27 +74,41 @@ export async function changePasswordAction(_prev: FormState, form: FormData): Pr
 }
 
 export async function createAdminAction(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireFullAdmin();
+  const role = form.get("role") === "editor" ? "editor" : "admin";
   const email = str(form, "email", 200).toLowerCase();
   const name = str(form, "name", 100) || "Admin";
   const password = String(form.get("password") ?? "");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email" };
   if (password.length < 8) return { error: "Password must be at least 8 characters" };
   try {
-    await query("INSERT INTO admin_users (email, name, password_hash) VALUES ($1, $2, $3)", [email, name, await bcrypt.hash(password, 12)]);
+    await query("INSERT INTO admin_users (email, name, password_hash, role) VALUES ($1, $2, $3, $4)", [email, name, await bcrypt.hash(password, 12), role]);
   } catch {
     return { error: "An admin with this email already exists" };
   }
   revalidatePath("/admin/account");
-  return { ok: `Admin ${email} created` };
+  return { ok: `${role === "editor" ? "Editor" : "Admin"} ${email} created` };
+}
+
+export async function deleteUserAction(form: FormData) {
+  const s = await requireFullAdmin();
+  const id = Number(form.get("id"));
+  if (id === s.uid) return; // can't delete yourself
+  await query("DELETE FROM admin_users WHERE id = $1", [id]);
+  revalidatePath("/admin/account");
 }
 
 /* ---------------- Case studies ---------------- */
 export async function saveCaseStudyAction(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireFullAdmin();
   const id = Number(form.get("id")) || null;
+  const title_en = str(form, "title_en", 200);
+  let gallery: string[] = [];
+  try {
+    gallery = (JSON.parse(String(form.get("gallery") || "[]")) as string[]).map((u) => safeUrl(String(u))).filter(Boolean).slice(0, 12);
+  } catch {}
   const data = {
-    title_en: str(form, "title_en", 200),
+    title_en,
     title_ar: str(form, "title_ar", 200),
     description_en: str(form, "description_en", 3000),
     description_ar: str(form, "description_ar", 3000),
@@ -101,30 +116,41 @@ export async function saveCaseStudyAction(_prev: FormState, form: FormData): Pro
     link: safeUrl(str(form, "link", 1000)) || null,
     sort_order: Number(form.get("sort_order")) || 0,
     is_published: form.get("is_published") === "on",
+    slug: makeSlug(str(form, "slug", 120) || title_en),
+    client_name: str(form, "client_name", 150) || null,
+    tech: str(form, "tech", 300) || null,
+    challenge_en: str(form, "challenge_en", 4000) || null,
+    challenge_ar: str(form, "challenge_ar", 4000) || null,
+    solution_en: str(form, "solution_en", 4000) || null,
+    solution_ar: str(form, "solution_ar", 4000) || null,
+    results_en: str(form, "results_en", 2000) || null,
+    results_ar: str(form, "results_ar", 2000) || null,
+    gallery: JSON.stringify(gallery),
   };
   if (!data.title_en || !data.title_ar) return { error: "Title is required in both English and Arabic" };
   if (!data.description_en || !data.description_ar) return { error: "Description is required in both English and Arabic" };
   if (!data.image_url) return { error: "Please upload an image or paste a valid image URL" };
   if (str(form, "link") && !data.link) return { error: "The project link must be a valid http(s) URL" };
+  if (!data.slug) return { error: "URL slug is required" };
 
-  const values = [data.title_en, data.title_ar, data.description_en, data.description_ar, data.image_url, data.link, data.sort_order, data.is_published];
-  if (id) {
-    await query(
-      `UPDATE case_studies SET title_en=$1, title_ar=$2, description_en=$3, description_ar=$4, image_url=$5, link=$6, sort_order=$7, is_published=$8, updated_at=now() WHERE id=$9`,
-      [...values, id]
-    );
-  } else {
-    await query(
-      `INSERT INTO case_studies (title_en, title_ar, description_en, description_ar, image_url, link, sort_order, is_published) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      values
-    );
+  const cols = Object.keys(data);
+  const values = Object.values(data);
+  try {
+    if (id) {
+      await query(`UPDATE case_studies SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(", ")}, updated_at=now() WHERE id=$${cols.length + 1}`, [...values, id]);
+    } else {
+      await query(`INSERT INTO case_studies (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")})`, values);
+    }
+  } catch (e: unknown) {
+    if ((e as { code?: string }).code === "23505") return { error: `Another case study already uses the URL slug "${data.slug}"` };
+    throw e;
   }
   revalidateSite("cases");
   redirect("/admin/case-studies?saved=1");
 }
 
 export async function deleteCaseStudyAction(form: FormData) {
-  await requireAdmin();
+  await requireFullAdmin();
   await query("DELETE FROM case_studies WHERE id = $1", [Number(form.get("id"))]);
   revalidateSite("cases");
   redirect("/admin/case-studies?deleted=1");
@@ -151,18 +177,19 @@ export async function savePostAction(_prev: FormState, form: FormData): Promise<
   const values = [
     locale, slug, title, excerpt, content_html, cover, str(form, "cover_image_alt", 250) || null, author, published_at, status,
     str(form, "seo_title", 120) || null, str(form, "seo_description", 300) || null, str(form, "seo_keywords", 300) || null,
+    str(form, "category", 60) || null, makeSlug(str(form, "translation_slug", 200)) || null,
   ];
   try {
     if (id) {
       await query(
         `UPDATE blog_posts SET locale=$1, slug=$2, title=$3, excerpt=$4, content_html=$5, cover_image_url=$6, cover_image_alt=$7, author=$8,
-           published_at=$9, status=$10, seo_title=$11, seo_description=$12, seo_keywords=$13, updated_at=now() WHERE id=$14`,
+           published_at=$9, status=$10, seo_title=$11, seo_description=$12, seo_keywords=$13, category=$14, translation_slug=$15, updated_at=now() WHERE id=$16`,
         [...values, id]
       );
     } else {
       await query(
-        `INSERT INTO blog_posts (locale, slug, title, excerpt, content_html, cover_image_url, cover_image_alt, author, published_at, status, seo_title, seo_description, seo_keywords)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        `INSERT INTO blog_posts (locale, slug, title, excerpt, content_html, cover_image_url, cover_image_alt, author, published_at, status, seo_title, seo_description, seo_keywords, category, translation_slug)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
         values
       );
     }
@@ -171,6 +198,10 @@ export async function savePostAction(_prev: FormState, form: FormData): Promise<
     throw e;
   }
   revalidateSite("posts");
+  if (form.get("_stay") === "1") {
+    const row = await queryOne<{ id: number }>("SELECT id FROM blog_posts WHERE locale = $1 AND slug = $2", [locale, slug]);
+    redirect(`/admin/blog/${row!.id}?saved=1`);
+  }
   redirect(`/admin/blog?lang=${locale}&saved=1`);
 }
 
@@ -183,7 +214,7 @@ export async function deletePostAction(form: FormData) {
 
 /* ---------------- Website content ---------------- */
 export async function saveContentAction(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireAdmin();
+  await requireFullAdmin();
   const client = await getPool().connect();
   try {
     await client.query("BEGIN");
@@ -210,13 +241,85 @@ export async function saveContentAction(_prev: FormState, form: FormData): Promi
 
 /* ---------------- Messages ---------------- */
 export async function toggleMessageReadAction(form: FormData) {
-  await requireAdmin();
+  await requireFullAdmin();
   await query("UPDATE contact_messages SET is_read = NOT is_read WHERE id = $1", [Number(form.get("id"))]);
   revalidatePath("/admin/messages");
 }
 
 export async function deleteMessageAction(form: FormData) {
-  await requireAdmin();
+  await requireFullAdmin();
   await query("DELETE FROM contact_messages WHERE id = $1", [Number(form.get("id"))]);
   revalidatePath("/admin/messages");
+}
+
+/* ---------------- Testimonials ---------------- */
+export async function saveTestimonialAction(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireFullAdmin();
+  const id = Number(form.get("id")) || null;
+  const d = {
+    name: str(form, "name", 120),
+    role_en: str(form, "role_en", 150),
+    role_ar: str(form, "role_ar", 150),
+    quote_en: str(form, "quote_en", 1200),
+    quote_ar: str(form, "quote_ar", 1200),
+    avatar_url: safeUrl(str(form, "avatar_url", 1000)) || null,
+    rating: Math.min(5, Math.max(1, Number(form.get("rating")) || 5)),
+    sort_order: Number(form.get("sort_order")) || 0,
+    is_published: form.get("is_published") === "on",
+  };
+  if (!d.name) return { error: "Name is required" };
+  if (!d.quote_en || !d.quote_ar) return { error: "The testimonial text is required in both English and Arabic" };
+  const cols = Object.keys(d), vals = Object.values(d);
+  if (id) await query(`UPDATE testimonials SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(", ")} WHERE id=$${cols.length + 1}`, [...vals, id]);
+  else await query(`INSERT INTO testimonials (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")})`, vals);
+  revalidateSite("proof");
+  redirect("/admin/testimonials?saved=1");
+}
+
+export async function deleteTestimonialAction(form: FormData) {
+  await requireFullAdmin();
+  await query("DELETE FROM testimonials WHERE id = $1", [Number(form.get("id"))]);
+  revalidateSite("proof");
+  redirect("/admin/testimonials?deleted=1");
+}
+
+/* ---------------- Client logos ---------------- */
+export async function saveClientAction(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireFullAdmin();
+  const id = Number(form.get("id")) || null;
+  const d = {
+    name: str(form, "name", 120),
+    logo_url: safeUrl(str(form, "logo_url", 1000)),
+    website: safeUrl(str(form, "website", 1000)) || null,
+    sort_order: Number(form.get("sort_order")) || 0,
+    is_published: form.get("is_published") === "on",
+  };
+  if (!d.name) return { error: "Client name is required" };
+  if (!d.logo_url) return { error: "Please upload a logo" };
+  const cols = Object.keys(d), vals = Object.values(d);
+  if (id) await query(`UPDATE clients SET ${cols.map((c, i) => `${c}=$${i + 1}`).join(", ")} WHERE id=$${cols.length + 1}`, [...vals, id]);
+  else await query(`INSERT INTO clients (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")})`, vals);
+  revalidateSite("proof");
+  redirect("/admin/clients?saved=1");
+}
+
+export async function deleteClientAction(form: FormData) {
+  await requireFullAdmin();
+  await query("DELETE FROM clients WHERE id = $1", [Number(form.get("id"))]);
+  revalidateSite("proof");
+  redirect("/admin/clients?deleted=1");
+}
+
+/* ---------------- Media library ---------------- */
+export async function deleteMediaAction(form: FormData) {
+  await requireAdmin();
+  const url = String(form.get("url") || "");
+  if (await isMediaUsed(url)) return; // never delete an image that's still on the site
+  if (url.startsWith("/api/media/")) {
+    await query("DELETE FROM media WHERE id = $1", [url.split("/").pop()]);
+  } else if (process.env.BLOB_READ_WRITE_TOKEN && url.includes(".blob.vercel-storage.com/")) {
+    const { del } = await import("@vercel/blob");
+    await del(url);
+  }
+  revalidatePath("/admin/media");
 }

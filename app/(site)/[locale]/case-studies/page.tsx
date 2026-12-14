@@ -1,5 +1,5 @@
-import { PageHero, CaseStudyCard, CtaBanner } from "@/components/site/Sections";
-import { getPublishedCaseStudies } from "@/lib/data";
+import { PageHero, CaseStudyCard, CtaBanner, ClientsStrip, Testimonials } from "@/components/site/Sections";
+import { getClients, getPublishedCaseStudies, getTestimonials } from "@/lib/data";
 import { resolvePage, type LocaleParams } from "@/lib/page";
 import { buildMetadata } from "@/lib/seo";
 
@@ -10,7 +10,7 @@ export async function generateMetadata({ params }: LocaleParams) {
 
 export default async function CaseStudiesPage({ params }: LocaleParams) {
   const { locale, t, c } = await resolvePage(params);
-  const cases = await getPublishedCaseStudies();
+  const [cases, clients, testimonials] = await Promise.all([getPublishedCaseStudies(), getClients(), getTestimonials()]);
   return (
     <>
       <PageHero eyebrow={t.caseStudies.eyebrow} title={t.caseStudies.title} intro={t.caseStudies.intro} />
@@ -23,6 +23,8 @@ export default async function CaseStudiesPage({ params }: LocaleParams) {
           </div>
         )}
       </section>
+      <ClientsStrip clients={clients} t={t} />
+      <Testimonials items={testimonials} locale={locale} t={t} />
       <CtaBanner locale={locale} t={t} c={c} />
     </>
   );

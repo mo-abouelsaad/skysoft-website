@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/migrate.mjs --on-build --no-seed && next build",
     "start": "next start",
     "db:migrate": "node scripts/migrate.mjs",
     "create-admin": "node scripts/create-admin.mjs"
@@ -19,6 +19,7 @@
     "@tiptap/pm": "^3.35.2",
     "@tiptap/react": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
+    "@vercel/analytics": "^2.0.1",
     "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.3",
     "dotenv": "^18.0.10",

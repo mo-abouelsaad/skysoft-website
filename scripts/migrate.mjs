@@ -10,7 +10,12 @@ import bcrypt from "bcryptjs";
 if (existsSync(".env.local")) config({ path: ".env.local", override: true });
 
 const url = process.env.DATABASE_URL;
+const onBuild = process.argv.includes("--on-build");
 if (!url) {
+  if (onBuild) {
+    console.log("! DATABASE_URL not set — skipping database migration.");
+    process.exit(0);
+  }
   console.error("DATABASE_URL is not set. Copy .env.example to .env and fill it in.");
   process.exit(1);
 }
@@ -20,6 +25,17 @@ await client.connect();
 
 console.log("→ Creating tables…");
 await client.query(readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8"));
+
+// Give older case studies a URL slug (needed for their detail pages)
+const slugify = (s) =>
+  s.toLowerCase().normalize("NFKC").replace(/[\u064B-\u065F\u0640]/g, "").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+const { rows: noSlug } = await client.query("SELECT id, title_en FROM case_studies WHERE slug IS NULL OR slug = ''");
+for (const r of noSlug) {
+  let slug = slugify(r.title_en) || `project-${r.id}`;
+  const taken = await client.query("SELECT 1 FROM case_studies WHERE slug = $1 AND id <> $2", [slug, r.id]);
+  if (taken.rowCount) slug = `${slug}-${r.id}`;
+  await client.query("UPDATE case_studies SET slug = $1 WHERE id = $2", [slug, r.id]);
+}
 
 const email = (process.env.ADMIN_EMAIL || "").toLowerCase();
 const password = process.env.ADMIN_PASSWORD || "";
@@ -57,10 +73,36 @@ if (!process.argv.includes("--no-seed")) {
         "روبوت محادثة بالذكاء الاصطناعي مُدرَّب على قاعدة معرفة العميل، يجيب عن أسئلة العملاء بالعربية والإنجليزية على مدار الساعة ويحوّل الحالات المعقدة إلى موظف.",
         "/samples/ai-assistant.svg", null, 3],
     ];
-    for (const s of samples) {
+    const details = [
+      ["logistics-operations-dashboard", "Next.js, PostgreSQL, Maps API",
+        "Dispatchers were tracking hundreds of daily shipments across spreadsheets and phone calls, with no live view of where drivers were.",
+        "كان فريق التشغيل يتابع مئات الشحنات يومياً عبر جداول ومكالمات هاتفية، دون رؤية مباشرة لأماكن السائقين.",
+        "We built a real-time dashboard with live driver locations, automatic delivery-time estimates and daily performance reports.",
+        "بنينا لوحة تحكم لحظية تعرض مواقع السائقين مباشرة، وتقديرات تلقائية لأوقات التسليم، وتقارير أداء يومية.",
+        "One screen for all shipments\nAutomatic delay alerts\nDelivered in 6 weeks",
+        "شاشة واحدة لكل الشحنات\nتنبيهات تلقائية بالتأخير\nتم التسليم خلال 6 أسابيع"],
+      ["food-delivery-mobile-app", "Flutter, Firebase, Payment gateway",
+        "Local restaurants depended on phone orders and lost customers at busy times.",
+        "كانت المطاعم المحلية تعتمد على الطلبات الهاتفية وتخسر عملاء في أوقات الذروة.",
+        "A single Flutter codebase for Android and iOS with live tracking, online payment and a web panel for restaurants.",
+        "كود Flutter واحد لأندرويد وiOS مع تتبع مباشر ودفع إلكتروني ولوحة ويب للمطاعم.",
+        "Published on Google Play and the App Store\nOrders, payments and tracking in one app",
+        "منشور على Google Play وApp Store\nالطلب والدفع والتتبع في تطبيق واحد"],
+      ["ai-customer-support-assistant", "OpenAI / Claude API, Next.js, Vector search",
+        "The support team answered the same questions hundreds of times a week, in two languages.",
+        "كان فريق الدعم يجيب عن الأسئلة نفسها مئات المرات أسبوعياً وبلغتين.",
+        "An AI assistant trained on the company's documents answers in Arabic and English and hands complex cases to a human agent.",
+        "مساعد ذكاء اصطناعي مُدرَّب على مستندات الشركة يجيب بالعربية والإنجليزية ويحوّل الحالات المعقدة إلى موظف.",
+        "24/7 answers in Arabic and English\nHuman hand-off for complex cases",
+        "إجابات على مدار الساعة بالعربية والإنجليزية\nتحويل الحالات المعقدة إلى موظف"],
+    ];
+    for (const [i, s] of samples.entries()) {
+      const d = details[i];
       await client.query(
-        "INSERT INTO case_studies (title_en, title_ar, description_en, description_ar, image_url, link, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7)",
-        s
+        `INSERT INTO case_studies (title_en, title_ar, description_en, description_ar, image_url, link, sort_order,
+           slug, tech, challenge_en, challenge_ar, solution_en, solution_ar, results_en, results_ar)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+        [...s, ...d]
       );
     }
   }

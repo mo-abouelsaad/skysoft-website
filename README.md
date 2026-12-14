@@ -10,7 +10,14 @@ Bilingual (English / Arabic) company website built with **Next.js 16 (App Router
 - **Case studies**: title, description (EN + AR), image, optional link, order, show/hide
 - **Blog**: separate articles per language, rich-text editor (saved as sanitized HTML), cover image, writer, date, draft/published, SEO title, meta description, keywords
 - **SEO**: per-page titles & descriptions, canonical URLs, `hreflang`, Open Graph & Twitter cards, JSON-LD (Organization + BlogPosting), `sitemap.xml`, `robots.txt`
-- **Admin panel** (`/admin`): login, dashboard, CRUD for case studies and articles, editor for all website text (EN + AR), contact-form inbox, password change, multiple admins
+- **Case study pages**: each project has its own page (challenge, solution, results, technologies, screenshot gallery)
+- **Social proof**: testimonials and a client-logo strip, managed from the admin panel (hidden until you add some)
+- **Project brief form**: visitors pick the services they need, a budget range and a timeline
+- **Blog**: categories, reading time, share buttons (WhatsApp, LinkedIn, Facebook, X), link between Arabic and English versions of an article, scheduled posts (future publish date)
+- **SEO**: LocalBusiness data for Alexandria, FAQ rich results, case-study pages in the sitemap, optional Google Search Console verification, Google Analytics 4 / Vercel Analytics
+- **Privacy policy** page (editable in both languages)
+- **Admin panel** (`/admin`): dashboard, case studies, blog (with preview, autosave and "save & keep editing"), testimonials, client logos, media library, all website text (EN + AR), contact inbox, users
+- **Roles**: *Admin* (everything) and *Editor* (blog articles and media only)
 - Image uploads are auto-optimized (resized to max 1920px, converted to WebP) and stored on Vercel Blob, or in Postgres if Blob isn't configured
 - **Fast**: database results are cached and refreshed instantly when you save in the admin panel
 - **Email alerts** for every contact message + a confirmation email to the customer in their language (Resend)
@@ -53,6 +60,9 @@ All of these are switched on just by adding environment variables (see `.env.exa
 |---|---|---|
 | Email alerts | Create a free [Resend](https://resend.com) account, verify `skysofteg.com` (add the DNS records it shows), create an API key | `RESEND_API_KEY`, `EMAIL_FROM`, `CONTACT_NOTIFY_EMAIL` |
 | Image CDN | Vercel project → **Storage → Create → Blob**, connect it to the project | `BLOB_READ_WRITE_TOKEN` (added automatically) |
+| Google Analytics | Create a GA4 property and copy the Measurement ID (`G-…`) | `NEXT_PUBLIC_GA_ID` |
+| Google Search Console | Add your site in Search Console → HTML tag method → copy the `content` value; then submit `https://skysofteg.com/sitemap.xml` | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` |
+| Vercel Analytics | Vercel project → **Analytics → Enable** (no variable needed) | — |
 | Spam protection | [Cloudflare dashboard](https://dash.cloudflare.com) → **Turnstile → Add widget**, add your domain | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` |
 
 After adding variables on Vercel, **redeploy**.
@@ -61,7 +71,7 @@ After adding variables on Vercel, **redeploy**.
 
 1. Push this folder to a GitHub repository and import it in Vercel.
 2. Add the same environment variables (`DATABASE_URL`, `AUTH_SECRET`, `NEXT_PUBLIC_SITE_URL`).
-3. Run `npm run db:migrate` against the production database (once, and again after updates that change `db/schema.sql`) (from your computer with the production `DATABASE_URL`).
+3. Database updates run automatically on every deploy (`npm run build` runs the migration first). The first admin is created from `ADMIN_EMAIL` / `ADMIN_PASSWORD` if they are set in Vercel. (from your computer with the production `DATABASE_URL`).
 4. Point `skysofteg.com` to Vercel and set `NEXT_PUBLIC_SITE_URL=https://skysofteg.com`.
 
 ## Project structure

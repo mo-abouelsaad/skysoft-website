@@ -142,3 +142,55 @@ export function ImageField({ name, defaultValue = "", label = "Image", required 
     </div>
   );
 }
+
+/** Multiple images (case-study screenshots). Stored as a JSON array in a hidden input. */
+export function GalleryField({ name, defaultValue = [], label = "Gallery" }: { name: string; defaultValue?: string[]; label?: string }) {
+  const [urls, setUrls] = useState<string[]>(defaultValue);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function onFiles(files: FileList | null) {
+    if (!files?.length) return;
+    setBusy(true);
+    setErr("");
+    try {
+      for (const f of Array.from(files).slice(0, 12 - urls.length)) {
+        const u = await uploadImage(f);
+        setUrls((prev) => [...prev, u]);
+      }
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  }
+  const move = (i: number, d: number) => setUrls((p) => { const a = [...p]; const j = i + d; if (j < 0 || j >= a.length) return a; [a[i], a[j]] = [a[j], a[i]]; return a; });
+
+  return (
+    <div>
+      <span className="mb-1.5 flex items-center justify-between text-sm font-medium text-slate-700">{label}<span className="text-xs font-normal text-slate-400">{urls.length}/12</span></span>
+      <input type="hidden" name={name} value={JSON.stringify(urls)} />
+      <div className="grid grid-cols-3 gap-2">
+        {urls.map((u, i) => (
+          <div key={u + i} className="group relative overflow-hidden rounded-lg border border-slate-200">
+            <img src={u} alt="" className="aspect-[4/3] w-full object-cover" />
+            <div className="absolute inset-x-0 bottom-0 flex justify-between bg-black/50 p-1 opacity-0 transition group-hover:opacity-100">
+              <button type="button" onClick={() => move(i, -1)} className="px-1.5 text-xs text-white" aria-label="Move left">◀</button>
+              <button type="button" onClick={() => setUrls((p) => p.filter((_, j) => j !== i))} className="px-1.5 text-xs text-white" aria-label="Remove"><X className="h-3.5 w-3.5" /></button>
+              <button type="button" onClick={() => move(i, 1)} className="px-1.5 text-xs text-white" aria-label="Move right">▶</button>
+            </div>
+          </div>
+        ))}
+        {urls.length < 12 && (
+          <button type="button" onClick={() => fileRef.current?.click()} className="flex aspect-[4/3] flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500 hover:text-brand-600">
+            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ImageUp className="h-5 w-5" />} {busy ? "Uploading…" : "Add images"}
+          </button>
+        )}
+      </div>
+      <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => onFiles(e.target.files)} />
+      {err && <p className="mt-1 text-sm text-red-600">{err}</p>}
+    </div>
+  );
+}
