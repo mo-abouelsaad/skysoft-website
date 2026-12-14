@@ -53,6 +53,8 @@ const dictionaries = {
       sending: "Sending…",
       success: "Thank you! Your message has been sent. We'll get back to you soon.",
       error: "Please fill in your name, a valid email and a message.",
+      rateLimited: "You've sent several messages already. Please try again later or reach us on WhatsApp.",
+      captcha: "Please complete the security check and try again.",
     },
     blog: {
       eyebrow: "Blog",
@@ -109,6 +111,8 @@ const dictionaries = {
       sending: "جارٍ الإرسال…",
       success: "شكراً لك! تم إرسال رسالتك وسنتواصل معك قريباً.",
       error: "يرجى إدخال الاسم وبريد إلكتروني صحيح والرسالة.",
+      rateLimited: "لقد أرسلت عدة رسائل بالفعل. يرجى المحاولة لاحقاً أو التواصل معنا عبر واتساب.",
+      captcha: "يرجى إكمال التحقق الأمني والمحاولة مرة أخرى.",
     },
     blog: {
       eyebrow: "المدونة",

@@ -73,11 +73,25 @@ export function DeleteButton({ action, id, label = "Delete" }: { action: (f: For
   );
 }
 
+/** Shrinks large photos in the browser before upload (keeps uploads under the 4 MB server limit). */
+async function shrinkIfLarge(file: File): Promise<File> {
+  const LIMIT = 3.5 * 1024 * 1024;
+  if (file.size <= LIMIT || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) return file;
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.9));
+  return blob ? new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), { type: "image/jpeg" }) : file;
+}
+
 export async function uploadImage(file: File): Promise<string> {
   const body = new FormData();
-  body.append("file", file);
+  body.append("file", await shrinkIfLarge(file));
   const res = await fetch("/api/admin/upload", { method: "POST", body });
-  const json = await res.json();
+  const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(json.error || "Upload failed");
   return json.url as string;
 }
@@ -115,7 +129,7 @@ export function ImageField({ name, defaultValue = "", label = "Image", required 
           <button type="button" onClick={() => fileRef.current?.click()} className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 text-slate-500 hover:text-brand-600"
             onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); onFile(e.dataTransfer.files[0]); }}>
             {busy ? <Loader2 className="h-8 w-8 animate-spin" /> : <ImageUp className="h-8 w-8" />}
-            <span className="text-sm font-medium">{busy ? "Uploading…" : "Click or drop an image (max 4 MB)"}</span>
+            <span className="text-sm font-medium">{busy ? "Uploading…" : "Click or drop an image — auto-optimized"}</span>
           </button>
         )}
       </div>

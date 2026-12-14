@@ -74,3 +74,11 @@ CREATE TABLE IF NOT EXISTS contact_messages (
   is_read    BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Used for login lockout and contact-form rate limiting
+CREATE TABLE IF NOT EXISTS rate_limits (
+  id         BIGSERIAL PRIMARY KEY,
+  key        TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS rate_limits_key_idx ON rate_limits (key, created_at);

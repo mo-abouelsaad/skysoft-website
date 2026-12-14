@@ -1,8 +1,15 @@
 "use server";
 
+import { after } from "next/server";
 import { query } from "@/lib/db";
+import { getContent } from "@/lib/data";
+import { adminNotificationEmail, customerConfirmationEmail, sendEmail } from "@/lib/email";
+import { siteUrl } from "@/lib/i18n";
+import { countHits, getClientIp, recordHit, verifyTurnstile } from "@/lib/security";
 
-export type ContactState = { ok: boolean; error?: boolean } | null;
+export type ContactState = { ok: boolean; error?: "invalid" | "rate" | "captcha" } | null;
+
+const MAX_PER_HOUR = 5;
 
 export async function sendContactMessage(_prev: ContactState, form: FormData): Promise<ContactState> {
   // Honeypot field: real visitors never fill it
@@ -14,8 +21,25 @@ export async function sendContactMessage(_prev: ContactState, form: FormData): P
   const message = String(form.get("message") || "").trim().slice(0, 5000);
   const locale = form.get("locale") === "ar" ? "ar" : "en";
 
-  if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: true };
+  if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "invalid" };
+
+  const ip = await getClientIp();
+  if (!(await verifyTurnstile(form.get("cf-turnstile-response") as string | null, ip))) return { ok: false, error: "captcha" };
+  if ((await countHits(`contact:${ip}`, 60)) >= MAX_PER_HOUR) return { ok: false, error: "rate" };
+  await recordHit(`contact:${ip}`);
 
   await query("INSERT INTO contact_messages (name, email, phone, message, locale) VALUES ($1, $2, $3, $4, $5)", [name, email, phone || null, message, locale]);
+
+  // Send emails after the response so the visitor doesn't wait.
+  after(async () => {
+    if (!process.env.RESEND_API_KEY) return;
+    const c = await getContent(locale);
+    const msg = { name, email, phone, message, locale } as const;
+    const notifyTo = process.env.CONTACT_NOTIFY_EMAIL || c.contact_email;
+    await sendEmail({ to: notifyTo, subject: `New website message from ${name}`, html: adminNotificationEmail(msg, siteUrl()), replyTo: email });
+    const confirm = customerConfirmationEmail(msg, c);
+    await sendEmail({ to: email, subject: confirm.subject, html: confirm.html, replyTo: notifyTo });
+  });
+
   return { ok: true };
 }

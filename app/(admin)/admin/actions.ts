@@ -3,11 +3,13 @@
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { revalidateSite } from "@/lib/revalidate";
 import { createSession, destroySession, requireAdmin } from "@/lib/auth";
 import { query, queryOne, getPool } from "@/lib/db";
 import { cleanArticleHtml, stripHtml } from "@/lib/sanitize";
 import { ALL_FIELDS } from "@/lib/content-defaults";
 import { makeSlug } from "@/lib/slug";
+import { clearHits, countHits, getClientIp, recordHit } from "@/lib/security";
 
 export type FormState = { error?: string; ok?: string } | null;
 
@@ -28,19 +30,28 @@ function safeUrl(u: string) {
 export async function loginAction(_prev: FormState, form: FormData): Promise<FormState> {
   const email = str(form, "email", 200).toLowerCase();
   const password = String(form.get("password") ?? "");
+
+  // Lockout: 5 failed attempts per account, or 20 per IP, within 15 minutes.
+  const ip = await getClientIp();
+  const [byEmail, byIp] = await Promise.all([countHits(`login:${email}`, 15), countHits(`login-ip:${ip}`, 15)]);
+  if (byEmail >= 5 || byIp >= 20) return { error: "Too many failed attempts. Please wait 15 minutes and try again." };
+
   const user = await queryOne<{ id: number; email: string; name: string; password_hash: string }>(
     "SELECT id, email, name, password_hash FROM admin_users WHERE lower(email) = $1",
     [email]
   );
   const ok = user ? await bcrypt.compare(password, user.password_hash) : false;
   if (!user || !ok) {
+    await Promise.all([recordHit(`login:${email}`), recordHit(`login-ip:${ip}`)]);
     await new Promise((r) => setTimeout(r, 600)); // slow down guessing
-    return { error: "Invalid email or password" };
+    const left = 5 - (byEmail + 1);
+    return { error: left > 0 && left <= 2 ? `Invalid email or password. ${left} attempt(s) left before a 15-minute lock.` : "Invalid email or password" };
   }
   if ((process.env.AUTH_SECRET || "").length < 16) {
     console.error("AUTH_SECRET is missing or shorter than 16 characters — cannot create admin session.");
     return { error: "Server setup error: AUTH_SECRET is not set (or is shorter than 16 characters). Add it to your environment variables and redeploy." };
   }
+  await clearHits(`login:${email}`);
   await createSession({ uid: user.id, email: user.email, name: user.name });
   redirect("/admin");
 }
@@ -108,14 +119,14 @@ export async function saveCaseStudyAction(_prev: FormState, form: FormData): Pro
       values
     );
   }
-  revalidatePath("/", "layout");
+  revalidateSite("cases");
   redirect("/admin/case-studies?saved=1");
 }
 
 export async function deleteCaseStudyAction(form: FormData) {
   await requireAdmin();
   await query("DELETE FROM case_studies WHERE id = $1", [Number(form.get("id"))]);
-  revalidatePath("/", "layout");
+  revalidateSite("cases");
   redirect("/admin/case-studies?deleted=1");
 }
 
@@ -159,14 +170,14 @@ export async function savePostAction(_prev: FormState, form: FormData): Promise<
     if ((e as { code?: string }).code === "23505") return { error: `Another ${locale.toUpperCase()} article already uses the slug "${slug}"` };
     throw e;
   }
-  revalidatePath("/", "layout");
+  revalidateSite("posts");
   redirect(`/admin/blog?lang=${locale}&saved=1`);
 }
 
 export async function deletePostAction(form: FormData) {
   await requireAdmin();
   const row = await queryOne<{ locale: string }>("DELETE FROM blog_posts WHERE id = $1 RETURNING locale", [Number(form.get("id"))]);
-  revalidatePath("/", "layout");
+  revalidateSite("posts");
   redirect(`/admin/blog?lang=${row?.locale ?? "en"}&deleted=1`);
 }
 
@@ -193,7 +204,7 @@ export async function saveContentAction(_prev: FormState, form: FormData): Promi
   } finally {
     client.release();
   }
-  revalidatePath("/", "layout");
+  revalidateSite("content");
   return { ok: "Website content saved" };
 }
 

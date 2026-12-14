@@ -1,14 +1,33 @@
 "use client";
 
-import { startTransition, useActionState } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
+import Script from "next/script";
 import { Send, CheckCircle2 } from "lucide-react";
 import { sendContactMessage, type ContactState } from "./actions";
 import type { Dictionary, Locale } from "@/lib/i18n";
 
+type Turnstile = { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void; remove: (id: string) => void };
+declare global { interface Window { turnstile?: Turnstile } }
+
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 const input = "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 outline-none transition focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10";
 
 export default function ContactForm({ locale, t }: { locale: Locale; t: Dictionary }) {
   const [state, action, pending] = useActionState<ContactState, FormData>(sendContactMessage, null);
+  const box = useRef<HTMLDivElement>(null);
+  const widget = useRef<string | null>(null);
+
+  // Render the Cloudflare Turnstile widget (only when keys are configured).
+  const renderWidget = () => {
+    if (!SITE_KEY || !box.current || !window.turnstile || widget.current) return;
+    widget.current = window.turnstile.render(box.current, { sitekey: SITE_KEY, language: locale, theme: "light", size: "flexible" });
+  };
+  useEffect(() => {
+    renderWidget();
+    return () => { if (widget.current && window.turnstile) window.turnstile.remove(widget.current); widget.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => { if (state?.error && widget.current) window.turnstile?.reset(widget.current); }, [state]);
 
   if (state?.ok) {
     return (
@@ -19,8 +38,11 @@ export default function ContactForm({ locale, t }: { locale: Locale; t: Dictiona
     );
   }
 
+  const errorText = state?.error === "rate" ? t.contact.rateLimited : state?.error === "captcha" ? t.contact.captcha : state?.error ? t.contact.error : null;
+
   return (
     <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }} className="grid gap-4 sm:grid-cols-2">
+      {SITE_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" strategy="afterInteractive" onReady={renderWidget} />}
       <input type="hidden" name="locale" value={locale} />
       <input type="text" name="company_website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden="true" />
       <label className="sm:col-span-1">
@@ -39,7 +61,8 @@ export default function ContactForm({ locale, t }: { locale: Locale; t: Dictiona
         <span className="mb-2 block text-sm font-medium">{t.contact.message}</span>
         <textarea name="message" required rows={5} className={input} />
       </label>
-      {state?.error && <p className="text-sm text-red-600 sm:col-span-2">{t.contact.error}</p>}
+      {SITE_KEY && <div ref={box} className="sm:col-span-2" />}
+      {errorText && <p className="text-sm text-red-600 sm:col-span-2" role="alert">{errorText}</p>}
       <button disabled={pending} className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-gradient px-7 py-3.5 font-semibold text-white shadow-lg shadow-brand-500/30 transition hover:shadow-brand-500/50 disabled:opacity-60 sm:col-span-2 sm:justify-self-start">
         {pending ? t.contact.sending : t.contact.send} <Send className={`h-4 w-4 ${locale === "ar" ? "-scale-x-100" : ""}`} />
       </button>
