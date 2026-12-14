@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { Briefcase, Newspaper, Inbox, PenSquare, Plus } from "lucide-react";
-import PageTitle from "@/components/admin/PageTitle";
+import PageTitle, { Flash } from "@/components/admin/PageTitle";
+import RemoveSamples from "@/components/admin/RemoveSamples";
+import { removeSampleDataAction } from "../actions";
 import { requireFullAdmin } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { formatDate } from "@/lib/i18n";
 
-export default async function Dashboard() {
+export default async function Dashboard({ searchParams }: { searchParams: Promise<{ samples?: string }> }) {
   const s = await requireFullAdmin();
   const stats = await queryOne<{ cases: number; en: number; ar: number; drafts: number; unread: number }>(`
     SELECT (SELECT count(*)::int FROM case_studies) AS cases,
@@ -16,6 +18,13 @@ export default async function Dashboard() {
   const recent = await query<{ id: number; title: string; locale: string; status: string; published_at: string }>(
     "SELECT id, title, locale, status, published_at FROM blog_posts ORDER BY updated_at DESC LIMIT 5"
   );
+  const samples = await queryOne<Record<string, number>>(`
+    SELECT (SELECT count(*)::int FROM case_studies WHERE is_sample) AS "case studies",
+           (SELECT count(*)::int FROM blog_posts WHERE is_sample) AS "articles",
+           (SELECT count(*)::int FROM testimonials WHERE is_sample) AS "testimonials",
+           (SELECT count(*)::int FROM clients WHERE is_sample) AS "client logos",
+           (SELECT count(*)::int FROM contact_messages WHERE is_sample) AS "messages"`);
+  const removed = (await searchParams).samples === "removed";
   const cards = [
     { label: "Case studies", value: stats!.cases, icon: Briefcase, href: "/admin/case-studies" },
     { label: "English articles", value: stats!.en, icon: Newspaper, href: "/admin/blog?lang=en" },
@@ -25,6 +34,8 @@ export default async function Dashboard() {
   return (
     <>
       <PageTitle title={`Welcome back, ${s.name}`} sub="Here's what's on your website right now." />
+      <Flash show={removed}>All sample data was removed. Your website now shows only your own content.</Flash>
+      <RemoveSamples counts={samples ?? {}} action={removeSampleDataAction} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map(({ label, value, icon: Icon, href }) => (
           <Link key={label} href={href} className="rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md">

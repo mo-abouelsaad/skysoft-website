@@ -14,3 +14,7 @@ export function Flash({ show, children }: { show: boolean; children: React.React
   if (!show) return null;
   return <div className="mb-6 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">{children}</div>;
 }
+
+export function SampleBadge() {
+  return <span className="ms-2 inline-flex rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-amber-800" title="Dummy data — replace or remove before launch">Sample</span>;
+}

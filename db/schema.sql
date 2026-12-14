@@ -134,3 +134,22 @@ ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS company TEXT;
 ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS services TEXT;
 ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS budget TEXT;
 ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS timeline TEXT;
+
+-- ============ v3: sample-data flags + dynamic project-form options ============
+ALTER TABLE case_studies     ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE blog_posts       ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE testimonials     ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE clients          ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE contact_messages ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT false;
+
+-- Options shown on the "Start a project" form (editable in Admin → Project Form)
+CREATE TABLE IF NOT EXISTS brief_options (
+  id         SERIAL PRIMARY KEY,
+  kind       TEXT NOT NULL CHECK (kind IN ('service', 'budget', 'timeline')),
+  value      TEXT NOT NULL,           -- stable code stored with each message, e.g. "android"
+  label_en   TEXT NOT NULL,
+  label_ar   TEXT NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_active  BOOLEAN NOT NULL DEFAULT true,
+  UNIQUE (kind, value)
+);

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { Plus, Pencil, ExternalLink, EyeOff } from "lucide-react";
-import PageTitle, { Flash } from "@/components/admin/PageTitle";
+import PageTitle, { Flash, SampleBadge } from "@/components/admin/PageTitle";
 import { DeleteButton } from "@/components/admin/ui";
 import { requireFullAdmin } from "@/lib/auth";
 import { query } from "@/lib/db";
@@ -30,7 +30,7 @@ export default async function CaseStudiesAdmin({ searchParams }: { searchParams:
                   <div className="flex items-center gap-4">
                     <img src={c.image_url} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
                     <div className="min-w-0">
-                      <p className="flex items-center gap-2 font-semibold">{c.title_en} {!c.is_published && <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500"><EyeOff className="h-3 w-3" />Hidden</span>}</p>
+                      <p className="flex items-center gap-2 font-semibold">{c.title_en}{c.is_sample && <SampleBadge />} {!c.is_published && <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500"><EyeOff className="h-3 w-3" />Hidden</span>}</p>
                       {c.link && <a href={c.link} target="_blank" className="inline-flex items-center gap-1 text-xs text-brand-600 hover:underline">{c.link.replace(/^https?:\/\//, "").slice(0, 40)} <ExternalLink className="h-3 w-3" /></a>}
                     </div>
                   </div>

@@ -242,7 +242,7 @@ export function ClientsStrip({ clients, t }: { clients: Client[]; t: Dictionary 
         <p className="text-center text-sm font-semibold uppercase tracking-[0.18em] text-muted">{t.proof.clientsTitle}</p>
         <ul className="mt-8 flex flex-wrap items-center justify-center gap-x-12 gap-y-8">
           {clients.map((c) => {
-            const logo = <img src={c.logo_url} alt={c.name} title={c.name} loading="lazy" className="h-10 w-auto max-w-[150px] object-contain opacity-60 grayscale transition hover:opacity-100 hover:grayscale-0" />;
+            const logo = <img src={c.logo_url} alt={c.name} title={c.name} loading="lazy" className="h-10 w-auto max-w-[220px] object-contain opacity-60 grayscale transition hover:opacity-100 hover:grayscale-0" />;
             return <li key={c.id}>{c.website ? <a href={c.website} target="_blank" rel="noopener noreferrer">{logo}</a> : logo}</li>;
           })}
         </ul>

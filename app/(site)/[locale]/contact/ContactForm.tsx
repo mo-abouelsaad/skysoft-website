@@ -13,7 +13,10 @@ declare global { interface Window { turnstile?: Turnstile } }
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 const input = "w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 outline-none transition focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10";
 
-export default function ContactForm({ locale, t }: { locale: Locale; t: Dictionary }) {
+type Opt = { value: string; label: string };
+export type BriefOptions = { services: Opt[]; budgets: Opt[]; timelines: Opt[] };
+
+export default function ContactForm({ locale, t, options }: { locale: Locale; t: Dictionary; options: BriefOptions }) {
   const [state, action, pending] = useActionState<ContactState, FormData>(sendContactMessage, null);
   const box = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
@@ -62,31 +65,37 @@ export default function ContactForm({ locale, t }: { locale: Locale; t: Dictiona
         <span className="mb-2 block text-sm font-medium">{t.brief.company}</span>
         <input name="company" className={input} />
       </label>
-      <fieldset className="sm:col-span-2">
+      {options.services.length > 0 && <fieldset className="sm:col-span-2">
         <legend className="mb-2 block text-sm font-medium">{t.brief.services}</legend>
         <div className="flex flex-wrap gap-2">
-          {Object.entries(t.brief.options).map(([k, label]) => (
-            <label key={k} className="cursor-pointer">
-              <input type="checkbox" name="services" value={k} className="peer sr-only" />
+          {options.services.map(({ value, label }) => (
+            <label key={value} className="cursor-pointer">
+              <input type="checkbox" name="services" value={value} className="peer sr-only" />
               <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-600 transition peer-checked:border-brand-500 peer-checked:bg-brand-50 peer-checked:text-brand-700 peer-focus-visible:ring-4 peer-focus-visible:ring-brand-500/20">
                 {label}
               </span>
             </label>
           ))}
         </div>
-      </fieldset>
-      <label className="sm:col-span-1">
-        <span className="mb-2 block text-sm font-medium">{t.brief.budget}</span>
-        <select name="budget" className={input} defaultValue="">
-          {Object.entries(t.brief.budgets).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </label>
-      <label className="sm:col-span-1">
-        <span className="mb-2 block text-sm font-medium">{t.brief.timeline}</span>
-        <select name="timeline" className={input} defaultValue="">
-          {Object.entries(t.brief.timelines).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-        </select>
-      </label>
+      </fieldset>}
+      {options.budgets.length > 0 && (
+        <label className="sm:col-span-1">
+          <span className="mb-2 block text-sm font-medium">{t.brief.budget}</span>
+          <select name="budget" className={input} defaultValue="">
+            <option value="">{t.brief.notSure}</option>
+            {options.budgets.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
+      )}
+      {options.timelines.length > 0 && (
+        <label className="sm:col-span-1">
+          <span className="mb-2 block text-sm font-medium">{t.brief.timeline}</span>
+          <select name="timeline" className={input} defaultValue="">
+            <option value="">{t.brief.flexible}</option>
+            {options.timelines.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+        </label>
+      )}
       <label className="sm:col-span-2">
         <span className="mb-2 block text-sm font-medium">{t.contact.message}</span>
         <textarea name="message" required rows={5} className={input} />

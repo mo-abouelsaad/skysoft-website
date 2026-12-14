@@ -33,17 +33,12 @@ const shell = (dir: "ltr" | "rtl", inner: string) => `<!doctype html><html dir="
 
 type Msg = { name: string; email: string; phone: string; message: string; locale: "en" | "ar"; company?: string; services?: string; budget?: string; timeline?: string };
 
-/** English labels for the project-brief codes (shared with the admin inbox). */
-export const BRIEF_LABELS = {
-  services: { web: "Website / Web app", android: "Android app", ios: "iOS app", ai: "AI features", design: "UI/UX design", other: "Other" } as Record<string, string>,
-  budget: { "<50k": "Under 50k EGP", "50-150k": "50k–150k EGP", "150-400k": "150k–400k EGP", ">400k": "400k+ EGP" } as Record<string, string>,
-  timeline: { asap: "ASAP", "1m": "Within 1 month", "1-3m": "1–3 months", "3m+": "3+ months" } as Record<string, string>,
-};
+export type BriefLabels = { services: Record<string, string>; budget: Record<string, string>; timeline: Record<string, string> };
 
-export function adminNotificationEmail(m: Msg, siteUrl: string) {
+export function adminNotificationEmail(m: Msg, siteUrl: string, L: BriefLabels) {
   const row = (k: string, v: string) => `<tr><td style="padding:6px 12px 6px 0;color:#5a6b85;white-space:nowrap">${k}</td><td style="padding:6px 0;font-weight:600">${v}</td></tr>`;
   return shell("ltr", `<h2 style="margin:0 0 16px">New message from the website</h2>
-<table cellpadding="0" cellspacing="0">${row("Name", esc(m.name))}${row("Email", `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>`)}${m.phone ? row("Phone", `<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`) : ""}${m.company ? row("Company", esc(m.company)) : ""}${m.services ? row("Needs", m.services.split(",").map((x) => BRIEF_LABELS.services[x] || x).join(", ")) : ""}${m.budget ? row("Budget", BRIEF_LABELS.budget[m.budget] || m.budget) : ""}${m.timeline ? row("Timeline", BRIEF_LABELS.timeline[m.timeline] || m.timeline) : ""}${row("Language", m.locale === "ar" ? "Arabic" : "English")}</table>
+<table cellpadding="0" cellspacing="0">${row("Name", esc(m.name))}${row("Email", `<a href="mailto:${esc(m.email)}">${esc(m.email)}</a>`)}${m.phone ? row("Phone", `<a href="tel:${esc(m.phone)}">${esc(m.phone)}</a>`) : ""}${m.company ? row("Company", esc(m.company)) : ""}${m.services ? row("Needs", m.services.split(",").map((x) => L.services[x] || x).join(", ")) : ""}${m.budget ? row("Budget", L.budget[m.budget] || m.budget) : ""}${m.timeline ? row("Timeline", L.timeline[m.timeline] || m.timeline) : ""}${row("Language", m.locale === "ar" ? "Arabic" : "English")}</table>
 <div style="margin-top:18px;padding:16px;background:#f1f5f9;border-radius:12px;white-space:pre-line" dir="auto">${esc(m.message)}</div>
 <p style="margin-top:22px"><a href="${siteUrl}/admin/messages" style="background:#0d71fc;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:600">Open in admin panel</a></p>
 <p style="color:#5a6b85;font-size:13px">Reply to this email to answer ${esc(m.name)} directly.</p>`);

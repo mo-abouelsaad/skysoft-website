@@ -23,6 +23,18 @@ Bilingual (English / Arabic) company website built with **Next.js 16 (App Router
 - **Email alerts** for every contact message + a confirmation email to the customer in their language (Resend)
 - **Security**: login lockout after 5 failed attempts, contact-form rate limit (5/hour per IP) + optional Cloudflare Turnstile captcha, strict security headers (CSP, HSTS, frame protection)
 
+## Sample (dummy) content
+
+So the site looks complete from day one, the first deploy fills the database with sample content: 6 case studies with screenshot galleries, 6 testimonials, 8 fictional client logos, 6 blog articles (3 per language) and 3 example project requests in the inbox. Every sample row is flagged in the database (`is_sample`).
+
+- **Remove it all:** Admin → Dashboard → **Remove all sample data** (one click). It is never re-added.
+- **Keep and adapt an item:** just edit it — saving turns it into your own content, so it won't be removed.
+- **Skip samples entirely:** set `SEED_SAMPLE_DATA=false` before the first deploy.
+
+> Replace sample testimonials and client logos with real ones before launch — invented reviews can mislead customers.
+
+The choices on the "Start a project" form (services, budget ranges, timelines) are also stored in the database and edited in **Admin → Project Form**.
+
 ## 1. Create the Neon database
 
 1. Sign in at [neon.tech](https://neon.tech) and create a project.

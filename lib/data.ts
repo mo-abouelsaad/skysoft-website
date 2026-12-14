@@ -26,13 +26,14 @@ export type CaseStudy = {
   results_en: string | null;
   results_ar: string | null;
   gallery: string[];
+  is_sample?: boolean;
 };
 
 export type Testimonial = {
   id: number; name: string; role_en: string; role_ar: string; quote_en: string; quote_ar: string;
-  avatar_url: string | null; rating: number; sort_order: number; is_published: boolean;
+  avatar_url: string | null; rating: number; sort_order: number; is_published: boolean; is_sample?: boolean;
 };
-export type Client = { id: number; name: string; logo_url: string; website: string | null; sort_order: number; is_published: boolean };
+export type Client = { id: number; name: string; logo_url: string; website: string | null; sort_order: number; is_published: boolean; is_sample?: boolean };
 
 export type BlogPost = {
   content_length?: number;
@@ -60,7 +61,7 @@ export type BlogPost = {
  * when an admin saves something (see revalidateSite() in lib/revalidate.ts).
  * Everything also refreshes at least hourly (so scheduled posts appear on time, and as a safety net).
  */
-export const TAGS = { content: "content", cases: "case-studies", posts: "posts", proof: "proof" } as const;
+export const TAGS = { content: "content", cases: "case-studies", posts: "posts", proof: "proof", brief: "brief-options" } as const;
 const HOUR = 3600;
 
 const loadSettings = unstable_cache(
@@ -174,4 +175,33 @@ export const getClients = unstable_cache(
 export function readingMinutes(htmlOrLength: string | number) {
   const words = typeof htmlOrLength === "number" ? htmlOrLength / 6.5 : htmlOrLength.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / 200));
+}
+
+/* ---------------- "Start a project" form options ---------------- */
+export type BriefKind = "service" | "budget" | "timeline";
+export type BriefOption = { id: number; kind: BriefKind; value: string; label_en: string; label_ar: string; sort_order: number; is_active: boolean };
+
+const loadBriefOptions = unstable_cache(
+  async () => query<BriefOption>("SELECT * FROM brief_options ORDER BY kind, sort_order, id"),
+  ["brief-options"],
+  { tags: [TAGS.brief], revalidate: HOUR }
+);
+
+/** Active options for the public form, in one language. */
+export async function getBriefOptions(locale: Locale) {
+  let rows: BriefOption[] = [];
+  try {
+    rows = (await loadBriefOptions()).filter((o) => o.is_active);
+  } catch (e) {
+    console.error("Could not load project-form options", e);
+  }
+  const pick = (k: BriefKind) => rows.filter((o) => o.kind === k).map((o) => ({ value: o.value, label: locale === "ar" ? o.label_ar : o.label_en }));
+  return { services: pick("service"), budgets: pick("budget"), timelines: pick("timeline") };
+}
+
+/** English labels for every option code (also inactive ones), for emails and the admin inbox. */
+export async function getBriefLabels() {
+  const rows = await loadBriefOptions().catch(() => [] as BriefOption[]);
+  const map = (k: BriefKind) => Object.fromEntries(rows.filter((o) => o.kind === k).map((o) => [o.value, o.label_en]));
+  return { services: map("service"), budget: map("budget"), timeline: map("timeline") };
 }

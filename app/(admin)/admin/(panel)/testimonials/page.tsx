@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { Plus, Pencil, EyeOff, Star } from "lucide-react";
-import PageTitle, { Flash } from "@/components/admin/PageTitle";
+import PageTitle, { Flash, SampleBadge } from "@/components/admin/PageTitle";
 import { DeleteButton } from "@/components/admin/ui";
 import { requireFullAdmin } from "@/lib/auth";
 import { query } from "@/lib/db";
@@ -25,7 +25,7 @@ export default async function TestimonialsAdmin({ searchParams }: { searchParams
               <div className="flex items-center gap-3">
                 {x.avatar_url ? <img src={x.avatar_url} alt="" className="h-11 w-11 rounded-full object-cover" /> : <span className="grid h-11 w-11 place-items-center rounded-full bg-brand-gradient font-bold text-white">{x.name.charAt(0)}</span>}
                 <div>
-                  <p className="flex items-center gap-2 font-semibold">{x.name} {!x.is_published && <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500"><EyeOff className="h-3 w-3" />Hidden</span>}</p>
+                  <p className="flex items-center gap-2 font-semibold">{x.name}{x.is_sample && <SampleBadge />} {!x.is_published && <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500"><EyeOff className="h-3 w-3" />Hidden</span>}</p>
                   <p className="text-sm text-muted">{x.role_en}</p>
                 </div>
               </div>

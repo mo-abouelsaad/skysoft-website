@@ -3,6 +3,7 @@ import { PageHero } from "@/components/site/Sections";
 import { WhatsAppIcon } from "@/components/site/Brand";
 import ContactForm from "./ContactForm";
 import { resolvePage, type LocaleParams } from "@/lib/page";
+import { getBriefOptions } from "@/lib/data";
 import { buildMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: LocaleParams) {
@@ -43,7 +44,7 @@ export default async function ContactPage({ params }: LocaleParams) {
         </div>
         <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-navy-900/5 sm:p-10">
           <h2 className="mb-6 text-2xl font-bold">{t.contact.formTitle}</h2>
-          <ContactForm locale={locale} t={t} />
+          <ContactForm locale={locale} t={t} options={await getBriefOptions(locale)} />
         </div>
       </section>
     </>

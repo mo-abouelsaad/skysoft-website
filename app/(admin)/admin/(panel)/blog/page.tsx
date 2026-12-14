@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { Plus, Pencil, Eye } from "lucide-react";
-import PageTitle, { Flash } from "@/components/admin/PageTitle";
+import PageTitle, { Flash, SampleBadge } from "@/components/admin/PageTitle";
 import { DeleteButton } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { formatDate } from "@/lib/i18n";
 import { deletePostAction } from "../../actions";
 
-type Row = { id: number; slug: string; title: string; author: string; status: string; published_at: string };
+type Row = { id: number; slug: string; title: string; author: string; status: string; published_at: string; is_sample: boolean };
 
 export default async function BlogAdmin({ searchParams }: { searchParams: Promise<{ lang?: string; saved?: string; deleted?: string }> }) {
   await requireAdmin();
   const sp = await searchParams;
   const lang = sp.lang === "ar" ? "ar" : "en";
-  const posts = await query<Row>("SELECT id, slug, title, author, status, published_at FROM blog_posts WHERE locale = $1 ORDER BY published_at DESC, id DESC", [lang]);
+  const posts = await query<Row>("SELECT id, slug, title, author, status, published_at, is_sample FROM blog_posts WHERE locale = $1 ORDER BY published_at DESC, id DESC", [lang]);
   const counts = await query<{ locale: string; n: number }>("SELECT locale, count(*)::int AS n FROM blog_posts GROUP BY locale");
   const n = (l: string) => counts.find((c) => c.locale === l)?.n ?? 0;
 
@@ -40,7 +40,7 @@ export default async function BlogAdmin({ searchParams }: { searchParams: Promis
           <tbody className="divide-y divide-slate-100">
             {posts.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50/60">
-                <td className="max-w-md px-5 py-3.5 font-semibold" dir={lang === "ar" ? "rtl" : "ltr"}>{p.title}</td>
+                <td className="max-w-md px-5 py-3.5 font-semibold" dir={lang === "ar" ? "rtl" : "ltr"}>{p.title}{p.is_sample && <SampleBadge />}</td>
                 <td className="hidden px-5 py-3.5 md:table-cell" dir="auto">{p.author}</td>
                 <td className="hidden whitespace-nowrap px-5 py-3.5 text-muted sm:table-cell">{formatDate(p.published_at, "en")}</td>
                 <td className="px-5 py-3.5"><span className={`rounded-md px-2 py-1 text-xs font-semibold ${p.status === "published" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{p.status}</span></td>

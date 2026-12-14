@@ -6,6 +6,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { config } from "dotenv";
 import pg from "pg";
 import bcrypt from "bcryptjs";
+import { seedSamples } from "./seed-samples.mjs";
 
 if (existsSync(".env.local")) config({ path: ".env.local", override: true });
 
@@ -55,7 +56,8 @@ if (email && password) {
   console.log("! ADMIN_EMAIL / ADMIN_PASSWORD not set — no admin created (use `npm run create-admin`).");
 }
 
-if (!process.argv.includes("--no-seed")) {
+const coreSeeded = (await client.query("SELECT 1 FROM site_settings WHERE key = '_seed_core'")).rowCount > 0;
+if (!process.argv.includes("--no-seed") && process.env.SEED_SAMPLE_DATA !== "false" && !coreSeeded) {
   const { rows: [{ n: cs }] } = await client.query("SELECT count(*)::int AS n FROM case_studies");
   if (cs === 0) {
     console.log("→ Adding sample case studies (edit or delete them from the admin panel)…");
@@ -172,6 +174,15 @@ if (!process.argv.includes("--no-seed")) {
       );
     }
   }
+}
+
+if (!coreSeeded && !process.argv.includes("--no-seed") && process.env.SEED_SAMPLE_DATA !== "false") {
+  await client.query("INSERT INTO site_settings (key, value_en, value_ar) VALUES ('_seed_core', 'done', 'done') ON CONFLICT (key) DO NOTHING");
+}
+
+// Sample content (dummy data) — skipped with --no-seed or SEED_SAMPLE_DATA=false
+if (!process.argv.includes("--no-seed") && process.env.SEED_SAMPLE_DATA !== "false") {
+  await seedSamples(client, { author: process.env.ADMIN_NAME || "Sky Soft Team" });
 }
 
 await client.end();

@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { Plus, Pencil, EyeOff } from "lucide-react";
-import PageTitle, { Flash } from "@/components/admin/PageTitle";
+import PageTitle, { Flash, SampleBadge } from "@/components/admin/PageTitle";
 import { DeleteButton } from "@/components/admin/ui";
 import { requireFullAdmin } from "@/lib/auth";
 import { query } from "@/lib/db";
@@ -22,7 +22,7 @@ export default async function ClientsAdmin({ searchParams }: { searchParams: Pro
         {items.map((x) => (
           <article key={x.id} className="flex flex-col rounded-2xl bg-white p-5 shadow-sm">
             <div className="grid h-24 place-items-center rounded-xl bg-slate-50 p-4"><img src={x.logo_url} alt={x.name} className="max-h-full max-w-full object-contain" /></div>
-            <p className="mt-3 flex items-center gap-2 font-semibold">{x.name} {!x.is_published && <EyeOff className="h-4 w-4 text-slate-400" />}</p>
+            <p className="mt-3 flex items-center gap-2 font-semibold">{x.name}{x.is_sample && <SampleBadge />} {!x.is_published && <EyeOff className="h-4 w-4 text-slate-400" />}</p>
             <div className="mt-3 flex justify-end gap-1">
               <Link href={`/admin/clients/${x.id}`} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-brand-600 hover:bg-brand-50"><Pencil className="h-4 w-4" /> Edit</Link>
               <DeleteButton action={deleteClientAction} id={x.id} />

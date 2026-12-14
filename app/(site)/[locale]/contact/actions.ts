@@ -2,7 +2,7 @@
 
 import { after } from "next/server";
 import { query } from "@/lib/db";
-import { getContent } from "@/lib/data";
+import { getBriefLabels, getContent } from "@/lib/data";
 import { adminNotificationEmail, customerConfirmationEmail, sendEmail } from "@/lib/email";
 import { siteUrl } from "@/lib/i18n";
 import { countHits, getClientIp, recordHit, verifyTurnstile } from "@/lib/security";
@@ -10,9 +10,7 @@ import { countHits, getClientIp, recordHit, verifyTurnstile } from "@/lib/securi
 export type ContactState = { ok: boolean; error?: "invalid" | "rate" | "captcha" } | null;
 
 const MAX_PER_HOUR = 5;
-const SERVICES = ["web", "android", "ios", "ai", "design", "other"];
-const BUDGETS = ["<50k", "50-150k", "150-400k", ">400k"];
-const TIMELINES = ["asap", "1m", "1-3m", "3m+"];
+
 
 export async function sendContactMessage(_prev: ContactState, form: FormData): Promise<ContactState> {
   // Honeypot field: real visitors never fill it
@@ -24,9 +22,11 @@ export async function sendContactMessage(_prev: ContactState, form: FormData): P
   const message = String(form.get("message") || "").trim().slice(0, 5000);
   const locale = form.get("locale") === "ar" ? "ar" : "en";
   const company = String(form.get("company") || "").trim().slice(0, 150);
-  const services = form.getAll("services").map(String).filter((x) => SERVICES.includes(x)).join(",");
-  const budget = BUDGETS.includes(String(form.get("budget"))) ? String(form.get("budget")) : "";
-  const timeline = TIMELINES.includes(String(form.get("timeline"))) ? String(form.get("timeline")) : "";
+  // Only accept option codes that exist in Admin → Project Form
+  const labels = await getBriefLabels();
+  const services = form.getAll("services").map(String).filter((x) => x in labels.services).join(",");
+  const budget = String(form.get("budget") || "") in labels.budget ? String(form.get("budget")) : "";
+  const timeline = String(form.get("timeline") || "") in labels.timeline ? String(form.get("timeline")) : "";
 
   if (!name || !message || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, error: "invalid" };
 
@@ -46,7 +46,7 @@ export async function sendContactMessage(_prev: ContactState, form: FormData): P
     const c = await getContent(locale);
     const msg = { name, email, phone, message, locale, company, services, budget, timeline } as const;
     const notifyTo = process.env.CONTACT_NOTIFY_EMAIL || c.contact_email;
-    await sendEmail({ to: notifyTo, subject: `New website message from ${name}`, html: adminNotificationEmail(msg, siteUrl()), replyTo: email });
+    await sendEmail({ to: notifyTo, subject: `New project request from ${name}`, html: adminNotificationEmail(msg, siteUrl(), labels), replyTo: email });
     const confirm = customerConfirmationEmail(msg, c);
     await sendEmail({ to: email, subject: confirm.subject, html: confirm.html, replyTo: notifyTo });
   });

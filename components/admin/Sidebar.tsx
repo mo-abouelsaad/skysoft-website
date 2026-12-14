@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Briefcase, Newspaper, PenSquare, Inbox, UserCog, ExternalLink, LogOut, MessageSquareQuote, Building2, Images } from "lucide-react";
+import { LayoutDashboard, Briefcase, Newspaper, PenSquare, Inbox, UserCog, ExternalLink, LogOut, MessageSquareQuote, Building2, Images, ListChecks } from "lucide-react";
 
 export default function Sidebar({ name, role, unread, logout }: { name: string; role: "admin" | "editor"; unread: number; logout: () => Promise<void> }) {
   const path = usePathname();
@@ -15,6 +15,7 @@ export default function Sidebar({ name, role, unread, logout }: { name: string; 
     { href: "/admin/media", label: "Media Library", icon: Images },
     { href: "/admin/content", label: "Website Content", icon: PenSquare, adminOnly: true },
     { href: "/admin/messages", label: "Messages", icon: Inbox, badge: unread, adminOnly: true },
+    { href: "/admin/project-form", label: "Project Form", icon: ListChecks, adminOnly: true },
     { href: "/admin/account", label: "Account", icon: UserCog },
   ];
   const items = all.filter((i) => role === "admin" || !i.adminOnly);

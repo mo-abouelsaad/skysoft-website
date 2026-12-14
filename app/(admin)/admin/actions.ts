@@ -126,6 +126,7 @@ export async function saveCaseStudyAction(_prev: FormState, form: FormData): Pro
     results_en: str(form, "results_en", 2000) || null,
     results_ar: str(form, "results_ar", 2000) || null,
     gallery: JSON.stringify(gallery),
+    is_sample: false, // editing a sample turns it into your own content
   };
   if (!data.title_en || !data.title_ar) return { error: "Title is required in both English and Arabic" };
   if (!data.description_en || !data.description_ar) return { error: "Description is required in both English and Arabic" };
@@ -183,7 +184,7 @@ export async function savePostAction(_prev: FormState, form: FormData): Promise<
     if (id) {
       await query(
         `UPDATE blog_posts SET locale=$1, slug=$2, title=$3, excerpt=$4, content_html=$5, cover_image_url=$6, cover_image_alt=$7, author=$8,
-           published_at=$9, status=$10, seo_title=$11, seo_description=$12, seo_keywords=$13, category=$14, translation_slug=$15, updated_at=now() WHERE id=$16`,
+           published_at=$9, status=$10, seo_title=$11, seo_description=$12, seo_keywords=$13, category=$14, translation_slug=$15, is_sample=false, updated_at=now() WHERE id=$16`,
         [...values, id]
       );
     } else {
@@ -266,6 +267,7 @@ export async function saveTestimonialAction(_prev: FormState, form: FormData): P
     rating: Math.min(5, Math.max(1, Number(form.get("rating")) || 5)),
     sort_order: Number(form.get("sort_order")) || 0,
     is_published: form.get("is_published") === "on",
+    is_sample: false,
   };
   if (!d.name) return { error: "Name is required" };
   if (!d.quote_en || !d.quote_ar) return { error: "The testimonial text is required in both English and Arabic" };
@@ -293,6 +295,7 @@ export async function saveClientAction(_prev: FormState, form: FormData): Promis
     website: safeUrl(str(form, "website", 1000)) || null,
     sort_order: Number(form.get("sort_order")) || 0,
     is_published: form.get("is_published") === "on",
+    is_sample: false,
   };
   if (!d.name) return { error: "Client name is required" };
   if (!d.logo_url) return { error: "Please upload a logo" };
@@ -322,4 +325,57 @@ export async function deleteMediaAction(form: FormData) {
     await del(url);
   }
   revalidatePath("/admin/media");
+}
+
+/* ---------------- Project form options ---------------- */
+export async function saveBriefOptionAction(_prev: FormState, form: FormData): Promise<FormState> {
+  await requireFullAdmin();
+  const id = Number(form.get("id")) || null;
+  const kind = String(form.get("kind"));
+  if (!["service", "budget", "timeline"].includes(kind)) return { error: "Invalid option type" };
+  const label_en = str(form, "label_en", 100);
+  const label_ar = str(form, "label_ar", 100);
+  const sort_order = Number(form.get("sort_order")) || 0;
+  const is_active = form.get("is_active") === "on";
+  if (!label_en || !label_ar) return { error: "English and Arabic labels are required" };
+  if (id) {
+    await query("UPDATE brief_options SET label_en=$1, label_ar=$2, sort_order=$3, is_active=$4 WHERE id=$5", [label_en, label_ar, sort_order, is_active, id]);
+  } else {
+    const value = makeSlug(str(form, "value", 40) || label_en).slice(0, 40) || `option-${Date.now()}`;
+    try {
+      await query("INSERT INTO brief_options (kind, value, label_en, label_ar, sort_order, is_active) VALUES ($1,$2,$3,$4,$5,$6)", [kind, value, label_en, label_ar, sort_order, is_active]);
+    } catch {
+      return { error: `An option with the code "${value}" already exists` };
+    }
+  }
+  revalidateSite("brief");
+  revalidatePath("/admin/project-form");
+  return { ok: "Saved" };
+}
+
+export async function deleteBriefOptionAction(form: FormData) {
+  await requireFullAdmin();
+  await query("DELETE FROM brief_options WHERE id = $1", [Number(form.get("id"))]);
+  revalidateSite("brief");
+  revalidatePath("/admin/project-form");
+}
+
+/* ---------------- Sample data ---------------- */
+export async function removeSampleDataAction() {
+  await requireFullAdmin();
+  const client = await getPool().connect();
+  try {
+    await client.query("BEGIN");
+    for (const t of ["case_studies", "blog_posts", "testimonials", "clients", "contact_messages"]) {
+      await client.query(`DELETE FROM ${t} WHERE is_sample = true`);
+    }
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK");
+    throw e;
+  } finally {
+    client.release();
+  }
+  revalidateSite("cases", "posts", "proof");
+  redirect("/admin?samples=removed");
 }
