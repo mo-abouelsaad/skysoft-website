@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Briefcase, Newspaper, Inbox, PenSquare, Plus } from "lucide-react";
 import PageTitle, { Flash } from "@/components/admin/PageTitle";
 import RemoveSamples from "@/components/admin/RemoveSamples";
-import { removeSampleDataAction } from "../actions";
+import { removeSampleDataAction } from "@/app/(admin)/admin/actions";
 import { requireFullAdmin } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 import { formatDate } from "@/lib/i18n";
